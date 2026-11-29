@@ -1,42 +1,257 @@
+@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
+
+/*
+ * Design system: "lab instrument".
+ * Every page uses Tailwind's colour names (gray, blue, emerald, …), so re-mapping the
+ * palettes here re-themes the whole app at once:
+ *   gray    -> ink (cool, slightly violet neutrals)
+ *   blue    -> signal violet (primary accent)
+ *   emerald -> acid lime (pass / healthy)
+ *   rose    -> hot coral (fail / danger)
+ *   amber   -> saffron (warning)
+ *   purple  -> magenta
+ *   indigo  -> cyan
+ */
+@theme {
+  --font-sans: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --color-gray-50: #f4f4fa;
+  --color-gray-100: #ebebf5;
+  --color-gray-200: #d3d3e4;
+  --color-gray-300: #adadc6;
+  --color-gray-400: #8a8aa8;
+  --color-gray-500: #686886;
+  --color-gray-600: #4a4a64;
+  --color-gray-700: #323249;
+  --color-gray-800: #232336;
+  --color-gray-900: #15151f;
+  --color-gray-950: #0c0c14;
+
+  --color-blue-300: #c9bbff;
+  --color-blue-400: #a990ff;
+  --color-blue-500: #8f70ff;
+  --color-blue-600: #7552f5;
+  --color-blue-700: #5f3fd6;
+  --color-blue-800: #45309a;
+  --color-blue-900: #2c2163;
+  --color-blue-950: #191337;
+
+  --color-emerald-300: #e0fba2;
+  --color-emerald-400: #c6f26b;
+  --color-emerald-500: #a8e03e;
+  --color-emerald-600: #85bb27;
+  --color-emerald-700: #608b1a;
+  --color-emerald-800: #3f5b14;
+  --color-emerald-900: #27390e;
+  --color-emerald-950: #151f08;
+
+  --color-rose-300: #ffb6c1;
+  --color-rose-400: #ff7d91;
+  --color-rose-500: #ff4f6e;
+  --color-rose-600: #e03150;
+  --color-rose-700: #b2203d;
+  --color-rose-800: #7a1931;
+  --color-rose-900: #4d1022;
+  --color-rose-950: #2a0913;
+
+  --color-amber-300: #ffe08c;
+  --color-amber-400: #ffc94f;
+  --color-amber-500: #f5b01f;
+  --color-amber-600: #d08e0c;
+  --color-amber-700: #a06c08;
+  --color-amber-800: #6b4807;
+  --color-amber-900: #402b06;
+  --color-amber-950: #241804;
+
+  --color-purple-300: #f9aae8;
+  --color-purple-400: #f474d0;
+  --color-purple-500: #e84cb8;
+  --color-purple-600: #c43096;
+  --color-purple-700: #962374;
+  --color-purple-800: #66194f;
+  --color-purple-900: #3f1031;
+  --color-purple-950: #24091c;
+
+  --color-indigo-300: #8eebff;
+  --color-indigo-400: #50d8f5;
+  --color-indigo-500: #1ebfe0;
+  --color-indigo-600: #139bb8;
+  --color-indigo-700: #0f7690;
+  --color-indigo-800: #0d5366;
+  --color-indigo-900: #0b3a47;
+  --color-indigo-950: #062229;
+
+  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  --animate-pulse-ring: pulse-ring 2.4s ease-out infinite;
+
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes pulse-ring {
+    0% { box-shadow: 0 0 0 0 rgb(198 242 107 / 0.55); }
+    70% { box-shadow: 0 0 0 8px rgb(198 242 107 / 0); }
+    100% { box-shadow: 0 0 0 0 rgb(198 242 107 / 0); }
+  }
+}
 
 @layer base {
   :root {
-    --bg-main: #0B0F17;
-    --bg-card: #111827;
-    --bg-card-hover: #1F2937;
-    --border-color: #374151;
-    --text-primary: #F9FAFB;
-    --text-secondary: #9CA3AF;
-    --accent-blue: #3B82F6;
-    --accent-emerald: #10B981;
-    --accent-amber: #F59E0B;
-    --accent-rose: #F43F5E;
-    --accent-purple: #8B5CF6;
+    color-scheme: dark;
+    --bg: #07070c;
+    --grid: rgb(255 255 255 / 0.035);
+    --glow-violet: rgb(117 82 245 / 0.22);
+    --glow-cyan: rgb(30 191 224 / 0.12);
+    --glow-lime: rgb(198 242 107 / 0.06);
+  }
+
+  html {
+    background-color: var(--bg);
   }
 
   body {
-    background-color: var(--bg-main);
-    color: var(--text-primary);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    min-height: 100vh;
     margin: 0;
+    min-height: 100vh;
     overflow-x: hidden;
+    color: var(--color-gray-100);
+    font-family: var(--font-sans);
+    font-feature-settings: "ss01", "ss02";
+    -webkit-font-smoothing: antialiased;
+    background-color: var(--bg);
+    /* aurora glows + faint instrument grid */
+    background-image:
+      radial-gradient(60rem 40rem at 85% -10%, var(--glow-violet), transparent 60%),
+      radial-gradient(45rem 30rem at -5% 20%, var(--glow-cyan), transparent 60%),
+      radial-gradient(40rem 30rem at 50% 110%, var(--glow-lime), transparent 60%),
+      linear-gradient(var(--grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: auto, auto, auto, 32px 32px, 32px 32px;
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background: rgb(143 112 255 / 0.45);
+    color: white;
+  }
+
+  /* Numbers, IDs and code read best in the mono face with even digit widths */
+  code, pre, kbd, .font-mono {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-blue-400);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+
+  select, input, textarea {
+    color-scheme: dark;
   }
 }
 
-/* Custom scrollbars */
+/*
+ * Panels: every page builds cards as "bg-gray-900 … rounded-xl". Give them a glassy
+ * top-lit surface and depth without touching each page. Deliberately un-layered: in
+ * Tailwind v4 utilities sit in a later cascade layer, so a layered rule here would lose
+ * to the page's own bg-/text- classes.
+ */
+  .rounded-xl.bg-gray-900,
+  .rounded-2xl.bg-gray-900 {
+    background-color: rgb(21 21 31 / 0.72);
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0) 120px);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 20px 40px -24px rgb(0 0 0 / 0.8);
+    backdrop-filter: blur(10px);
+  }
+
+  .rounded-xl.border-gray-800,
+  .rounded-2xl.border-gray-800 {
+    border-color: rgb(255 255 255 / 0.07);
+  }
+
+  .rounded-xl.bg-gray-900:hover {
+    border-color: rgb(169 144 255 / 0.22);
+  }
+
+  /* Primary buttons get a soft violet glow */
+  button.bg-blue-600 {
+    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0));
+    box-shadow: 0 8px 24px -10px rgb(117 82 245 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.2);
+  }
+
+  /* Lime surfaces need dark text to stay readable */
+  .bg-emerald-600.text-white,
+  .bg-emerald-500.text-white {
+    color: var(--color-gray-950);
+  }
+
+  /* Tables: quieter header, row hover */
+  table thead th {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-gray-500);
+    font-weight: 500;
+  }
+  table tbody tr {
+    transition: background-color 120ms ease;
+  }
+  table tbody tr:hover {
+    background-color: rgb(143 112 255 / 0.05);
+  }
+
+  /* Big headline numbers in the mono face */
+  .text-3xl.font-black,
+  .text-2xl.font-black,
+  .text-4xl.font-black {
+    font-family: var(--font-mono);
+    letter-spacing: -0.04em;
+    font-weight: 700;
+  }
+
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--color-gray-500);
+  }
+
+  .hairline {
+    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.12), transparent);
+    height: 1px;
+  }
+
+/* Scrollbars */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #0f172a;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #334155;
-  border-radius: 3px;
+  background: rgb(255 255 255 / 0.08);
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #475569;
+  background: rgb(169 144 255 / 0.35);
+  background-clip: padding-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

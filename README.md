@@ -166,7 +166,7 @@ To connect a live LLM (OpenAI, Anthropic, Ollama, Groq, or vLLM):
 | Start mock eval runs, label trials, review/run simulations, create regression tasks | `reviewer` or `admin` |
 | Promote a candidate version, start **live-LLM** runs, create users | `admin` |
 
-Sign in with the **Sign in** button at the top right of the dashboard. Live Agent chat runs in a sandbox: refunds and cancellations appear in the reply but are never saved, so visitors can't change the shared demo data.
+Sign in with the **Sign in** button at the top right of the dashboard. Anyone can **Create account** there (turn this off with `ALLOW_SIGNUP=false`); new accounts are viewers until an admin promotes them under **Settings → People & access**. Live Agent chat runs in a sandbox: refunds and cancellations appear in the reply but are never saved, so visitors can't change the shared demo data.
 
 ### Built-in accounts
 Three accounts are created on first start: `admin`, `reviewer` and `demo_user` (viewer). Their passwords come from `ADMIN_PASSWORD`, `REVIEWER_PASSWORD` and `DEMO_USER_PASSWORD`. Any that are not set get a random password, which is printed **once** to the server log. Setting an env var later updates that account's password on the next start. Accounts still using the passwords hard-coded in older versions are rotated automatically.

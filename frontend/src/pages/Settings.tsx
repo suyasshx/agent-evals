@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { PeoplePanel } from "../components/PeoplePanel";
 import { Settings as SettingsIcon, ShieldCheck, Key, Cpu, Sliders, DollarSign, Save } from "lucide-react";
 
 export const Settings: React.FC = () => {
@@ -26,6 +27,8 @@ export const Settings: React.FC = () => {
           Configure agent execution limits, provider credentials, cost assumptions, and deployment gating thresholds.
         </p>
       </div>
+
+      <PeoplePanel />
 
       {savedMessage && (
         <div className="bg-emerald-950/60 border border-emerald-800 text-emerald-400 p-3.5 rounded-xl text-xs font-semibold">

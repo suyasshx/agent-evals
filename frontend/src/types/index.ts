@@ -19,6 +19,7 @@ export interface DashboardOverview {
     id: string;
     name: string;
     agent_version: string;
+    dataset_id?: string;
     created_at: string;
     split: string;
     total_tasks: number;
@@ -91,6 +92,11 @@ export interface ClaimAnalysis {
 export interface TrialDetail {
   id: string;
   run_id: string;
+  run_name?: string | null;
+  agent_version?: string | null;
+  dataset_id?: string;
+  task_input?: string | null;
+  task_expected?: Record<string, any> | null;
   task_id: string;
   task_split: string;
   trial_index: number;

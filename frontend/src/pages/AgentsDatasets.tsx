@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Bot, Database, Plus, Trash2, Plug, Upload, CheckCircle2, XCircle, KeyRound, Globe, Cpu } from "lucide-react";
-import { api, auth, AuthSession } from "../api/client";
+import { api } from "../api/client";
+import { useSession } from "../hooks/useSession";
 import { AgentInfo, AgentTestResult, CreateAgentParams, DatasetInfo } from "../types";
 
 const inputCls =
@@ -13,16 +14,6 @@ const EXAMPLE_TASK = `{"id": "q-001", "input": "What is 12% of 250?", "split": "
 const EXAMPLE_RESPONSE = `{"final_answer": "12% of 250 is 30.",
  "tool_calls": [{"tool_name": "calculator", "arguments": {"expression": "250*0.12"}, "result": {"value": 30}}]}`;
 
-function useSession() {
-  const [session, setSession] = useState<AuthSession | null>(auth.get());
-  useEffect(() => {
-    const unsubscribe = auth.subscribe(setSession);
-    return () => {
-      unsubscribe();
-    };
-  }, []);
-  return session;
-}
 
 export const AgentsDatasets: React.FC = () => {
   const session = useSession();
