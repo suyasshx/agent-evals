@@ -1,0 +1,3 @@
+# Test-only dependencies (not needed on the server)
+-r requirements.txt
+pytest>=9.1.1

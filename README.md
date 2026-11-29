@@ -7,7 +7,7 @@
 [![React 19](https://img.shields.io/badge/React-19-61dafb.svg)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0%2B-3178c6.svg)](https://www.typescriptlang.org/)
 [![SQLite](https://img.shields.io/badge/SQLite-WAL%20Mode-003B57.svg)](https://sqlite.org/)
-[![Tests](https://img.shields.io/badge/Tests-30%20Passed-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-93%20Passed-brightgreen.svg)]()
 
 ---
 
@@ -21,7 +21,8 @@ Most agent benchmarks either rely solely on an unvalidated LLM judge or measure 
 2. **Empirical LLM Judge Validation**: Ground-truth human annotations ($N=20+$ seeded, scaleable to hundreds) calibrated against the LLM judge using Confusion Matrices, Sensitivity (TPR), Specificity (TNR), Cohen's Kappa ($\kappa$), and verbosity-bias audits.
 3. **Statistical Rigor**: Unbiased estimators for $pass@k$ and $pass^k$, task-level bootstrap confidence intervals, and McNemar's paired test with Edwards continuity correction.
 4. **Controlled Improvement Loop**: A disciplined pipeline that collects failed traces, converts them into regression tasks with deterministic deduplication, evaluates candidates against frozen holdouts, and enforces deployment promotion gates.
-5. **Zero-API-Key Demo Mode**: Ships with an intelligent deterministic mock agent and seeded database, allowing instant local exploration with zero external API keys or configuration needed.
+5. **Test Any Agent**: Register any model behind an OpenAI-compatible API, or your own agent over HTTP (any language or framework), upload your own JSONL task sets, and grade them with general-purpose checks (expected facts, tools, tool order and arguments, refusals, grounding). See **[docs/bring-your-own-agent.md](docs/bring-your-own-agent.md)**.
+6. **Zero-API-Key Demo Mode**: Ships with an intelligent deterministic mock agent and seeded database, allowing instant local exploration with zero external API keys or configuration needed.
 
 ---
 
@@ -34,7 +35,7 @@ graph TD
     subgraph Execution & Persistence
         API --> Runner[Agent Execution Runner]
         Runner --> MockAgent[Deterministic Mock Agent]
-        Runner --> LiveAgent[LiteLLM / OpenAI REST Provider]
+        Runner --> LiveAgent[OpenAI-compatible REST Provider]
         MockAgent & LiveAgent <--> Tools[8 Support Tools]
         Tools <--> DB[(SQLite Database)]
     end
@@ -104,7 +105,7 @@ git clone <repo-url>
 cd "Agent Eval"
 
 # Install backend dependencies
-python -m pip install -r backend/requirements.txt
+python -m pip install -r backend/requirements-dev.txt
 
 # Seed the database and run initial evaluations
 python -m backend.app.db.seed
@@ -121,7 +122,7 @@ npm run build   # Verifies TypeScript bundle
 ### 3. Start Local Servers
 In terminal 1 (Backend):
 ```bash
-python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
+python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
 ```
 In terminal 2 (Frontend):
 ```bash
@@ -130,11 +131,15 @@ npm run dev
 ```
 
 Open your browser to **`http://localhost:5173`** to access the dashboard.
-API documentation (OpenAPI / Swagger) is available at **`http://localhost:8000/docs`**.
+API documentation (OpenAPI / Swagger) is off by default. To use it locally, set `ENABLE_API_DOCS=true` in `.env`, then open **`http://localhost:8000/docs`**. Leave it off in production.
 
 ---
 
-## 6. Configuring a Real LLM Provider (Optional)
+## 6. Testing Your Own Agent or Model
+
+The full guide is in **[docs/bring-your-own-agent.md](docs/bring-your-own-agent.md)**. In short: sign in as admin, open **Agents & Datasets**, add your agent (an HTTP endpoint or any OpenAI-compatible model), upload a JSONL dataset, then start a run from **Run Evals**.
+
+### Using the built-in agents with a real LLM
 
 The application works out of the box in **Zero-API-Key Demo Mode** using the deterministic mock agent.
 
@@ -147,29 +152,59 @@ To connect a live LLM (OpenAI, Anthropic, Ollama, Groq, or vLLM):
    ```env
    OPENAI_API_KEY=sk-your-key-here
    OPENAI_API_BASE=https://api.openai.com/v1
-   MODEL_NAME=gpt-4o-mini
-   MODEL_TEMPERATURE=0.0
    ```
 3. In the UI or via API, uncheck "Use Deterministic Mock Agent" when launching a run.
 
 ---
 
-## 7. Running the Automated Test Suite
+## 7. Accounts, Permissions & Deployment
+
+### Who can do what
+| Action | Needs |
+| :--- | :--- |
+| View every dashboard page, export JSONL, use **Live Agent** chat | Nothing (public) |
+| Start mock eval runs, label trials, review/run simulations, create regression tasks | `reviewer` or `admin` |
+| Promote a candidate version, start **live-LLM** runs, create users | `admin` |
+
+Sign in with the **Sign in** button at the top right of the dashboard. Live Agent chat runs in a sandbox: refunds and cancellations appear in the reply but are never saved, so visitors can't change the shared demo data.
+
+### Built-in accounts
+Three accounts are created on first start: `admin`, `reviewer` and `demo_user` (viewer). Their passwords come from `ADMIN_PASSWORD`, `REVIEWER_PASSWORD` and `DEMO_USER_PASSWORD`. Any that are not set get a random password, which is printed **once** to the server log. Setting an env var later updates that account's password on the next start. Accounts still using the passwords hard-coded in older versions are rotated automatically.
+
+### Deploying
+1. Build the dashboard: `cd frontend && npm install && npm run build`. The backend serves `frontend/dist` itself, so one server hosts both the UI and the API.
+2. Set `AUTH_SECRET_KEY` (32+ characters) and the three account passwords as environment variables (see `.env.example`).
+3. Start the server:
+   ```bash
+   python -m pip install -r backend/requirements.txt
+   python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --no-server-header --proxy-headers --forwarded-allow-ips="<your proxy's IP>"
+   ```
+   `--proxy-headers` makes rate limiting see each visitor's real IP behind a load balancer or reverse proxy. Set `--forwarded-allow-ips` to your proxy's address; `"*"` is only safe if the server can't be reached except through the proxy. Optionally set `ALLOWED_HOSTS` to your domain.
+4. Serve it over HTTPS (most hosts do this for you).
+5. SQLite lives in a file: on hosts with ephemeral disks (many free tiers) the data resets on each restart and the demo data is reseeded. Attach a persistent disk and point `SQLITE_URL` at it to keep runs and labels.
+
+---
+
+## 8. Running the Automated Test Suite
 
 Run the full pytest suite:
 ```bash
 python -m pytest backend/tests -v
 ```
 
-### Executed Tests (30/30 Passing)
+### Executed Tests (93/93 Passing)
+Tests use a temporary database and their own passwords (see `backend/tests/conftest.py`), so they never touch `backend/data/platform.db`.
+
 - **Tool Integrity (`test_tools.py`)**: All 8 tools, 30-day limits, idempotency protection against double-refunding, address locks on shipped goods.
 - **Graders & Hallucination (`test_graders_and_hallucination.py`)**: Proves credit is denied if refund was not in DB, detects fabricated action claims, detects prohibited tool calls and loops.
 - **Statistics & Gating (`test_statistics_and_gating.py`)**: $pass@k$, $pass^k$, bootstrap confidence intervals, McNemar's paired test, Cohen's kappa agreement, and gate rejection on regressions.
 - **Dataset & API (`test_tasks_and_api.py`)**: $\ge 50$ tasks, $\ge 30\%$ holdout split, task schema completeness, and all REST endpoints.
+- **Any agent (`test_custom_agents.py`)**: dataset validation, general-purpose graders, HTTP agent protocol, blocked endpoint addresses and key variable names, permissions, and a full run of the example HTTP agent.
+- **Security (`test_security.py`)**: password hashing, token signing, role checks, requests without a token rejected, forged tokens rejected, admin-only live runs, legacy password rotation, sandboxed live chat, rate limiting, 600k-iteration password hashing and rehash-on-login, tokens invalidated by password change, strict CSP, CORS allowlist, API docs off by default.
 
 ---
 
-## 8. Continuous Improvement & Promotion Gating
+## 9. Continuous Improvement & Promotion Gating
 
 The continuous improvement loop operates under strict statistical criteria:
 
@@ -185,7 +220,7 @@ Promoted to Production ◄── Holdout Gate Check ◄── Evaluate Candidate
 
 ---
 
-## 9. Failure Taxonomy
+## 10. Failure Taxonomy
 
 Standardized into 10 explicit failure categories (`docs/failure-taxonomy.md`):
 1. `wrong_tool_selection`
@@ -201,13 +236,13 @@ Standardized into 10 explicit failure categories (`docs/failure-taxonomy.md`):
 
 ---
 
-## 10. Repository Structure
+## 11. Repository Structure
 
 ```
 Agent Eval/
 ├── backend/
 │   ├── app/
-│   │   ├── agent/            # Agent runner, LiteLLM adapter, and deterministic mock loop
+│   │   ├── agent/            # Agent runner, OpenAI-compatible REST adapter, and deterministic mock loop
 │   │   ├── analytics/        # pass@k, pass^k, bootstrap CI, McNemar, Cohen's kappa
 │   │   ├── api/              # FastAPI REST endpoints
 │   │   ├── db/               # SQLAlchemy models and SQLite connection
@@ -218,8 +253,9 @@ Agent Eval/
 │   │   ├── simulation/       # Synthetic online customer traffic and alert queue
 │   │   ├── tools/            # 8 customer support tools with schema and idempotency
 │   │   └── main.py           # FastAPI entrypoint
-│   ├── tests/                # 30 automated unit & integration tests
-│   └── requirements.txt
+│   ├── tests/                # 93 automated unit & integration tests
+│   ├── requirements.txt      # runtime dependencies
+│   └── requirements-dev.txt  # + test dependencies
 ├── frontend/                 # React 19 + TypeScript + Vite + Tailwind CSS + Recharts
 │   ├── src/
 │   │   ├── components/       # Top navigation, status indicators, and export buttons
@@ -241,5 +277,5 @@ Agent Eval/
 
 ---
 
-## 11. License
+## 12. License
 MIT License. Created for the portfolio project: *Agent Evals — Measuring and Improving AI Agent Reliability*.

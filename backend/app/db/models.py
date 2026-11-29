@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 import json
 from sqlalchemy import (
-    Column, String, Integer, Float, Boolean, DateTime, Text, ForeignKey, JSON
+    Column, String, Integer, Float, Boolean, DateTime, Text, ForeignKey, JSON, UniqueConstraint
 )
 from sqlalchemy.orm import relationship
 from .database import Base
@@ -100,6 +100,45 @@ class AgentVersion(Base):
     created_at = Column(DateTime, default=utcnow)
     notes = Column(Text, nullable=True)
 
+    # How the agent is reached:
+    #   "llm"  - a model behind any OpenAI-compatible chat-completions API. On the built-in
+    #            support dataset it uses the 8 support tools; on custom datasets it just answers.
+    #   "http" - your own agent, called over HTTP (see docs/bring-your-own-agent.md)
+    agent_type = Column(String, default="llm", nullable=False)
+    api_base = Column(String, nullable=True)        # llm: provider base URL (None = OPENAI_API_BASE)
+    api_key_env = Column(String, nullable=True)     # name of the env var holding the key (never the key itself)
+    endpoint_url = Column(String, nullable=True)    # http: URL the app POSTs each task to
+    timeout_seconds = Column(Integer, default=60)
+    max_steps = Column(Integer, default=6)
+
+
+class Dataset(Base):
+    """A set of benchmark tasks. The built-in support dataset lives in evals/tasks.jsonl;
+    datasets you upload are stored here."""
+    __tablename__ = "datasets"
+
+    id = Column(String, primary_key=True)
+    name = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
+    task_count = Column(Integer, default=0)
+    created_by = Column(String, nullable=True)
+    created_at = Column(DateTime, default=utcnow)
+
+    tasks = relationship("DatasetTask", back_populates="dataset", cascade="all, delete-orphan", order_by="DatasetTask.position")
+
+
+class DatasetTask(Base):
+    __tablename__ = "dataset_tasks"
+    __table_args__ = (UniqueConstraint("dataset_id", "task_id", name="uq_dataset_task"),)
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    dataset_id = Column(String, ForeignKey("datasets.id"), nullable=False, index=True)
+    task_id = Column(String, nullable=False)
+    position = Column(Integer, nullable=False)
+    data = Column(JSON, nullable=False)  # the full, validated task
+
+    dataset = relationship("Dataset", back_populates="tasks")
+
 
 class EvaluationRun(Base):
     __tablename__ = "evaluation_runs"
@@ -108,6 +147,7 @@ class EvaluationRun(Base):
     run_name = Column(String, nullable=False)
     agent_version_id = Column(String, ForeignKey("agent_versions.id"), nullable=False)
     dataset_version = Column(String, default="v1.0")
+    dataset_id = Column(String, default="support-v1", nullable=False)
     split = Column(String, default="all")  # dev, holdout, all
     total_tasks = Column(Integer, default=0)
     completed_tasks = Column(Integer, default=0)

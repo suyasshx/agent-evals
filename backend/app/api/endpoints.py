@@ -1,20 +1,22 @@
 import os
 import json
 from datetime import datetime, timezone
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Literal, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Body
 from fastapi.responses import JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from ..db.database import get_db, SessionLocal
+from ..db.database import get_db, get_sandbox_db, SessionLocal
 from ..db.models import (
     Customer, Order, RefundRecord, AgentVersion,
     EvaluationRun, TrialResult, HumanAnnotation, RegressionTask, SimulationTrace
 )
 from ..auth.security import get_current_user, require_admin, require_reviewer, User
 from ..auth.sanitizer import sanitize_text, sanitize_identifier
-from ..evals.runner import load_tasks, EvaluationEngine
+from ..evals.runner import EvaluationEngine
+from ..evals.datasets import load_tasks, dataset_exists, is_builtin, split_counts, BUILTIN_DATASET_ID
+from ..agent.http_agent import AgentConfigError
 from ..agent.runner import AgentRunner
 from ..analytics.statistics import (
     compute_judge_validation_metrics,
@@ -55,6 +57,7 @@ def get_dashboard_overview(db: Session = Depends(get_db)):
             "agent_version": latest_run.agent_version_id,
             "created_at": latest_run.created_at.isoformat() if latest_run.created_at else None,
             "split": latest_run.split,
+            "dataset_id": latest_run.dataset_id,
             "total_tasks": latest_run.total_tasks,
             "trials_per_task": latest_run.trials_per_task
         },
@@ -91,11 +94,12 @@ def get_dashboard_overview(db: Session = Depends(get_db)):
 # ----------------- 2. Evaluation Runs -----------------
 
 class CreateRunRequest(BaseModel):
-    run_name: str
-    agent_version_id: str = "v1.0.0-baseline"
-    split: str = "dev"  # dev, holdout, all
+    run_name: str = Field(min_length=1, max_length=120)
+    agent_version_id: str = Field(default="v1.0.0-baseline", max_length=64)
+    dataset_id: str = Field(default=BUILTIN_DATASET_ID, max_length=48)
+    split: Literal["dev", "holdout", "all"] = "dev"
     trials_per_task: int = Field(default=2, ge=1, le=4)
-    task_limit: Optional[int] = None
+    task_limit: Optional[int] = Field(default=None, ge=1, le=500)
     use_mock: bool = True
 
 @router.get("/runs")
@@ -106,6 +110,7 @@ def list_runs(db: Session = Depends(get_db)):
             "id": r.id,
             "name": r.run_name,
             "agent_version": r.agent_version_id,
+            "dataset_id": r.dataset_id,
             "split": r.split,
             "status": r.status,
             "total_tasks": r.total_tasks,
@@ -124,16 +129,43 @@ def create_and_execute_run(
     db: Session = Depends(get_db),
     current_user: User = Depends(require_reviewer)
 ):
+    agent = db.query(AgentVersion).filter(AgentVersion.id == req.agent_version_id).first()
+    if not agent:
+        raise HTTPException(status_code=404, detail="Agent not found.")
+    if not dataset_exists(db, req.dataset_id):
+        raise HTTPException(status_code=404, detail="Dataset not found.")
+
+    agent_type = agent.agent_type or "llm"
+    builtin = is_builtin(req.dataset_id)
+    if agent_type == "http" and builtin:
+        raise HTTPException(status_code=400, detail="HTTP agents can't run the built-in support dataset; pick one of your own datasets.")
+    if agent_type == "llm" and req.use_mock and not builtin:
+        raise HTTPException(status_code=400, detail="The mock agent only works on the built-in support dataset. Untick mock mode to use a real model.")
+
+    # Live runs call external services and can spend real money, so only admins may start them.
+    is_live = agent_type == "http" or not req.use_mock
+    if is_live and current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Forbidden: Admin role required for live runs.")
+    if is_live and agent.api_key_env and not os.getenv(agent.api_key_env):
+        raise HTTPException(status_code=400, detail=f"Environment variable {agent.api_key_env} is not set on the server.")
+
     engine = EvaluationEngine(db)
     clean_name = sanitize_text(req.run_name)
     run = engine.create_run(
         run_name=clean_name,
         agent_version_id=req.agent_version_id,
         split=req.split,
-        trials_per_task=req.trials_per_task
+        trials_per_task=req.trials_per_task,
+        dataset_id=req.dataset_id
     )
     # Execute synchronously
-    engine.execute_run(run.id, task_limit=req.task_limit, use_mock=req.use_mock)
+    try:
+        engine.execute_run(run.id, task_limit=req.task_limit, use_mock=req.use_mock and agent_type == "llm")
+    except (ValueError, AgentConfigError) as e:
+        db.rollback()
+        run.status = "FAILED"
+        db.commit()
+        raise HTTPException(status_code=400, detail=str(e)[:300])
     db.refresh(run)
     return {"status": "completed", "run_id": run.id, "summary_stats": run.summary_stats}
 
@@ -146,6 +178,7 @@ def get_run_details(run_id: str, db: Session = Depends(get_db)):
         "id": run.id,
         "name": run.run_name,
         "agent_version": run.agent_version_id,
+        "dataset_id": run.dataset_id,
         "split": run.split,
         "status": run.status,
         "total_tasks": run.total_tasks,
@@ -159,8 +192,8 @@ def get_run_details(run_id: str, db: Session = Depends(get_db)):
 @router.get("/runs/{run_id}/trials")
 def list_run_trials(
     run_id: str,
-    page: int = 1,
-    limit: int = 25,
+    page: int = Query(1, ge=1, le=10000),
+    limit: int = Query(25, ge=1, le=200),
     status_filter: Optional[str] = None,
     failure_filter: Optional[str] = None,
     db: Session = Depends(get_db)
@@ -229,8 +262,8 @@ def get_trial_details(trial_id: str, db: Session = Depends(get_db)):
     }
 
 class AnnotateTrialRequest(BaseModel):
-    failure_category: Optional[str] = None
-    reviewer_notes: Optional[str] = None
+    failure_category: Optional[str] = Field(default=None, max_length=64)
+    reviewer_notes: Optional[str] = Field(default=None, max_length=2000)
     is_reviewed: bool = True
 
 @router.patch("/trials/{trial_id}/annotate")
@@ -258,26 +291,30 @@ def annotate_trial(
 
 @router.get("/tasks")
 def get_tasks(
-    split: Optional[str] = None,
-    difficulty: Optional[str] = None,
-    search: Optional[str] = None
+    split: Optional[str] = Query(None, max_length=16),
+    difficulty: Optional[str] = Query(None, max_length=16),
+    search: Optional[str] = Query(None, max_length=200),
+    dataset_id: str = Query(BUILTIN_DATASET_ID, max_length=48),
+    db: Session = Depends(get_db)
 ):
-    tasks = load_tasks(split=split)
+    if not dataset_exists(db, dataset_id):
+        raise HTTPException(status_code=404, detail="Dataset not found.")
+    all_tasks = load_tasks(dataset_id=dataset_id, db=db)
+    tasks = [t for t in all_tasks if not split or split == "all" or t.get("split", "dev") == split]
     if difficulty:
         tasks = [t for t in tasks if t.get("difficulty") == difficulty]
     if search:
         s = search.lower()
         tasks = [t for t in tasks if s in t.get("id", "").lower() or s in t.get("input", "").lower() or any(s in tag.lower() for tag in t.get("tags", []))]
 
-    dev_count = sum(1 for t in load_tasks() if t.get("split") == "dev")
-    holdout_count = sum(1 for t in load_tasks() if t.get("split") == "holdout")
+    dev_count, holdout_count = split_counts(all_tasks)
 
     return {
         "total_tasks": len(tasks),
         "split_distribution": {
             "dev": dev_count,
             "holdout": holdout_count,
-            "holdout_percentage": round((holdout_count / (dev_count + holdout_count)) * 100, 1)
+            "holdout_percentage": round((holdout_count / max(dev_count + holdout_count, 1)) * 100, 1)
         },
         "tasks": tasks
     }
@@ -339,10 +376,11 @@ def compare_versions(
     v1: str = Query(..., description="Baseline version ID"),
     v2: str = Query(..., description="Candidate version ID"),
     split: str = Query("dev", description="dev or holdout"),
+    dataset_id: str = Query(BUILTIN_DATASET_ID, max_length=48),
     db: Session = Depends(get_db)
 ):
     workflow = ControlledImprovementWorkflow(db)
-    res = workflow.evaluate_candidate_gate(baseline_version_id=v1, candidate_version_id=v2)
+    res = workflow.evaluate_candidate_gate(baseline_version_id=v1, candidate_version_id=v2, dataset_id=dataset_id)
     return res
 
 
@@ -358,6 +396,7 @@ def list_agent_versions(db: Session = Depends(get_db)):
                 "id": v.id,
                 "version_tag": v.version_tag,
                 "model_name": v.model_name,
+                "agent_type": v.agent_type or "llm",
                 "temperature": v.temperature,
                 "is_active": v.is_active,
                 "is_promoted": v.is_promoted,
@@ -379,8 +418,8 @@ def list_agent_versions(db: Session = Depends(get_db)):
     }
 
 class CreateRegressionTaskRequest(BaseModel):
-    trial_id: str
-    target_dataset_version: str = "v1.1"
+    trial_id: str = Field(min_length=1, max_length=200)
+    target_dataset_version: str = Field(default="v1.1", max_length=32)
 
 @router.post("/candidates/create-regression")
 def create_regression_task(
@@ -392,7 +431,7 @@ def create_regression_task(
     return workflow.create_regression_task_from_failure(req.trial_id, target_version=req.target_dataset_version)
 
 class PromoteRequest(BaseModel):
-    candidate_version_id: str
+    candidate_version_id: str = Field(min_length=1, max_length=64)
 
 @router.post("/candidates/promote")
 def promote_candidate(
@@ -430,11 +469,15 @@ def get_simulation_traces(
     ]
 
 class RunSimulationRequest(BaseModel):
-    persona_index: Optional[int] = None
+    persona_index: Optional[int] = Field(default=None, ge=0, le=100)
     degrade_mode: bool = False
 
 @router.post("/simulation/run")
-def run_simulation_traffic(req: RunSimulationRequest, db: Session = Depends(get_db)):
+def run_simulation_traffic(
+    req: RunSimulationRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_reviewer)
+):
     sim = OnlineEvaluationSimulator(db)
     return sim.generate_simulated_interaction(
         persona_idx=req.persona_index,
@@ -442,7 +485,7 @@ def run_simulation_traffic(req: RunSimulationRequest, db: Session = Depends(get_
     )
 
 class ReviewSimulationRequest(BaseModel):
-    reviewer_status: str = "APPROVED"  # APPROVED, FLAGGED, DISMISSED
+    reviewer_status: Literal["APPROVED", "FLAGGED", "DISMISSED"] = "APPROVED"
 
 @router.patch("/simulation/traces/{trace_id}/review")
 def review_simulation_trace(
@@ -464,12 +507,14 @@ def review_simulation_trace(
 # ----------------- 9. Interactive Live Agent Chat -----------------
 
 class AgentChatRequest(BaseModel):
-    message: str
-    order_id: Optional[str] = None
-    agent_version: str = "v1.0.0-baseline"
+    message: str = Field(min_length=1, max_length=2000)
+    order_id: Optional[str] = Field(default=None, max_length=32)
+    agent_version: str = Field(default="v1.0.0-baseline", max_length=64)
 
 @router.post("/agent/chat")
-def chat_with_agent(req: AgentChatRequest, db: Session = Depends(get_db)):
+def chat_with_agent(req: AgentChatRequest, db: Session = Depends(get_sandbox_db)):
+    # Public endpoint: runs against a sandbox session, so refunds/cancellations made in
+    # chat are shown in the reply but never saved to the shared database.
     runner = AgentRunner(use_mock=True)
     clean_message = sanitize_text(req.message)
     trajectory = runner.run(

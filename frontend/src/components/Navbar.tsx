@@ -12,8 +12,10 @@ import {
   MessageSquare,
   Settings,
   Download,
-  ShieldCheck
+  ShieldCheck,
+  Bot
 } from "lucide-react";
+import { AuthControl } from "./AuthControl";
 
 export type TabKey =
   | "overview"
@@ -26,6 +28,7 @@ export type TabKey =
   | "improvement"
   | "simulation"
   | "chat"
+  | "agents"
   | "settings";
 
 interface NavbarProps {
@@ -36,6 +39,7 @@ interface NavbarProps {
 export const Navbar: React.FC<NavbarProps> = ({ activeTab, onTabChange }) => {
   const tabs = [
     { key: "overview", label: "Overview", icon: BarChart3 },
+    { key: "agents", label: "Agents & Datasets", icon: Bot },
     { key: "runs", label: "Run Evals", icon: PlayCircle },
     { key: "tasks", label: "Task Explorer", icon: Database },
     { key: "trajectory", label: "Trajectory", icon: Route },
@@ -60,13 +64,10 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onTabChange }) => {
           <span className="text-gray-600">|</span>
           <div className="flex items-center space-x-1.5 text-blue-400 bg-blue-950/40 border border-blue-800/40 px-2 py-0.5 rounded">
             <ShieldCheck className="w-3.5 h-3.5 text-blue-400" />
-            <span className="font-medium">Deterministic Mock Agent Enabled (Zero API Key Required)</span>
+            <span className="font-medium">Test any agent: LLM or your own HTTP endpoint</span>
           </div>
         </div>
         <div className="flex items-center space-x-4">
-          <span className="text-gray-400">Dataset: <strong className="text-gray-200">v1.0 (55 Tasks)</strong></span>
-          <span className="text-gray-600">|</span>
-          <span className="text-gray-400">Holdout Isolation: <strong className="text-emerald-400">Enforced (32.7%)</strong></span>
           <a
             href="/api/reports/export-jsonl"
             download="agent_trajectories.jsonl"
@@ -75,6 +76,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, onTabChange }) => {
             <Download className="w-3.5 h-3.5 text-gray-300" />
             <span>Export JSONL</span>
           </a>
+          <AuthControl />
         </div>
       </div>
 

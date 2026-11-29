@@ -6,16 +6,88 @@ import {
   BenchmarkTask,
   JudgeValidationReport,
   VersionComparisonReport,
-  SimulationTraceItem
+  SimulationTraceItem,
+  AgentInfo,
+  DatasetInfo,
+  CreateAgentParams,
+  AgentTestResult
 } from "../types";
 
 const BASE_URL = "/api";
+const SESSION_KEY = "agent-evals-session";
+
+export interface AuthSession {
+  token: string;
+  username: string;
+  role: "admin" | "reviewer" | "viewer";
+}
+
+// The signed-in session lives in sessionStorage (cleared when the tab closes).
+// Listeners let the navbar re-render when it changes or expires.
+let session: AuthSession | null = (() => {
+  try {
+    const raw = sessionStorage.getItem(SESSION_KEY);
+    return raw ? (JSON.parse(raw) as AuthSession) : null;
+  } catch {
+    return null;
+  }
+})();
+const listeners = new Set<(s: AuthSession | null) => void>();
+
+function setSession(next: AuthSession | null) {
+  session = next;
+  try {
+    if (next) sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    else sessionStorage.removeItem(SESSION_KEY);
+  } catch {
+    /* storage unavailable: keep the session in memory only */
+  }
+  listeners.forEach((fn) => fn(next));
+}
+
+export const auth = {
+  get: () => session,
+  subscribe: (fn: (s: AuthSession | null) => void) => {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  },
+  login: async (username: string, password: string) => {
+    const resp = await fetch(`${BASE_URL}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password })
+    });
+    if (!resp.ok) {
+      throw new Error(resp.status === 429 ? "Too many attempts. Wait a minute and try again." : "Incorrect username or password.");
+    }
+    const data = await resp.json();
+    setSession({ token: data.access_token, username: data.username, role: data.role });
+  },
+  logout: () => setSession(null)
+};
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
-  const resp = await fetch(url, options);
+  const headers = new Headers(options?.headers);
+  if (session) headers.set("Authorization", `Bearer ${session.token}`);
+  const resp = await fetch(url, { ...options, headers });
+  if (resp.status === 401) {
+    if (session) setSession(null); // token expired or server restarted
+    throw new Error("Please sign in (top right) to do this.");
+  }
+  if (resp.status === 403) {
+    throw new Error("Your account's role isn't allowed to do this.");
+  }
   if (!resp.ok) {
     const errorText = await resp.text();
-    throw new Error(`API error (${resp.status}): ${errorText}`);
+    let detail = errorText;
+    try {
+      const parsed = JSON.parse(errorText);
+      if (typeof parsed.detail === "string") detail = parsed.detail;
+      else if (Array.isArray(parsed.detail)) detail = parsed.detail.map((d: any) => d.msg).join("; ");
+    } catch {
+      /* not JSON */
+    }
+    throw new Error(detail || `Request failed (${resp.status})`);
   }
   return resp.json();
 }
@@ -27,7 +99,7 @@ export const api = {
   // Runs
   listRuns: () => fetchJson<EvaluationRunSummary[]>(`${BASE_URL}/runs`),
   getRunDetails: (runId: string) => fetchJson<any>(`${BASE_URL}/runs/${runId}`),
-  createRun: (params: { run_name: string; agent_version_id: string; split: string; trials_per_task: number; task_limit?: number; use_mock: boolean }) =>
+  createRun: (params: { run_name: string; agent_version_id: string; dataset_id: string; split: string; trials_per_task: number; task_limit?: number; use_mock: boolean }) =>
     fetchJson<{ status: string; run_id: string; summary_stats: any }>(`${BASE_URL}/runs`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -50,8 +122,9 @@ export const api = {
     }),
 
   // Tasks
-  getTasks: (split?: string, difficulty?: string, search?: string) => {
+  getTasks: (split?: string, difficulty?: string, search?: string, datasetId?: string) => {
     const params = new URLSearchParams();
+    if (datasetId) params.append("dataset_id", datasetId);
     if (split) params.append("split", split);
     if (difficulty) params.append("difficulty", difficulty);
     if (search) params.append("search", search);
@@ -64,8 +137,36 @@ export const api = {
   getJudgeValidation: () => fetchJson<JudgeValidationReport>(`${BASE_URL}/judge-validation`),
 
   // Version Comparison
-  compareVersions: (v1: string, v2: string, split = "dev") =>
-    fetchJson<VersionComparisonReport>(`${BASE_URL}/versions/compare?v1=${v1}&v2=${v2}&split=${split}`),
+  compareVersions: (v1: string, v2: string, split = "dev", datasetId = "support-v1") =>
+    fetchJson<VersionComparisonReport>(
+      `${BASE_URL}/versions/compare?${new URLSearchParams({ v1, v2, split, dataset_id: datasetId }).toString()}`
+    ),
+
+  // Agents & Datasets
+  listAgents: () => fetchJson<AgentInfo[]>(`${BASE_URL}/agents`),
+  createAgent: (params: CreateAgentParams) =>
+    fetchJson<AgentInfo>(`${BASE_URL}/agents`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params)
+    }),
+  deleteAgent: (agentId: string) =>
+    fetchJson<{ status: string }>(`${BASE_URL}/agents/${encodeURIComponent(agentId)}`, { method: "DELETE" }),
+  testAgent: (agentId: string, input: string) =>
+    fetchJson<AgentTestResult>(`${BASE_URL}/agents/${encodeURIComponent(agentId)}/test`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ input })
+    }),
+  listDatasets: () => fetchJson<DatasetInfo[]>(`${BASE_URL}/datasets`),
+  createDataset: (params: { id?: string; name: string; description?: string; jsonl: string }) =>
+    fetchJson<DatasetInfo>(`${BASE_URL}/datasets`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params)
+    }),
+  deleteDataset: (datasetId: string) =>
+    fetchJson<{ status: string }>(`${BASE_URL}/datasets/${encodeURIComponent(datasetId)}`, { method: "DELETE" }),
 
   // Improvement Workflow
   listCandidates: () => fetchJson<{ versions: any[]; regression_tasks_count: number; regression_tasks: any[] }>(`${BASE_URL}/candidates`),

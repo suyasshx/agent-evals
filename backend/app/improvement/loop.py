@@ -82,7 +82,8 @@ class ControlledImprovementWorkflow:
         self,
         baseline_version_id: str,
         candidate_version_id: str,
-        criteria: Optional[GatingCriteria] = None
+        criteria: Optional[GatingCriteria] = None,
+        dataset_id: str = "support-v1"
     ) -> Dict[str, Any]:
         """
         Compare baseline and candidate versions across Dev and Frozen Holdout splits.
@@ -93,13 +94,15 @@ class ControlledImprovementWorkflow:
         # Retrieve latest completed runs for each version
         baseline_dev_run = (
             self.db.query(EvaluationRun)
-            .filter(EvaluationRun.agent_version_id == baseline_version_id, EvaluationRun.split == "dev")
+            .filter(EvaluationRun.agent_version_id == baseline_version_id, EvaluationRun.split == "dev",
+                    EvaluationRun.dataset_id == dataset_id, EvaluationRun.status == "COMPLETED")
             .order_by(EvaluationRun.created_at.desc())
             .first()
         )
         candidate_dev_run = (
             self.db.query(EvaluationRun)
-            .filter(EvaluationRun.agent_version_id == candidate_version_id, EvaluationRun.split == "dev")
+            .filter(EvaluationRun.agent_version_id == candidate_version_id, EvaluationRun.split == "dev",
+                    EvaluationRun.dataset_id == dataset_id, EvaluationRun.status == "COMPLETED")
             .order_by(EvaluationRun.created_at.desc())
             .first()
         )
@@ -107,7 +110,7 @@ class ControlledImprovementWorkflow:
         if not baseline_dev_run or not candidate_dev_run:
             return {
                 "decision": "INCOMPLETE_DATA",
-                "reasons": ["Both baseline and candidate must have completed evaluations on the dev split."],
+                "reasons": ["Both agents need a completed run on the dev split of the same dataset."],
                 "can_promote": False
             }
 
@@ -145,13 +148,15 @@ class ControlledImprovementWorkflow:
         holdout_stats = None
         baseline_holdout_run = (
             self.db.query(EvaluationRun)
-            .filter(EvaluationRun.agent_version_id == baseline_version_id, EvaluationRun.split == "holdout")
+            .filter(EvaluationRun.agent_version_id == baseline_version_id, EvaluationRun.split == "holdout",
+                    EvaluationRun.dataset_id == dataset_id, EvaluationRun.status == "COMPLETED")
             .order_by(EvaluationRun.created_at.desc())
             .first()
         )
         candidate_holdout_run = (
             self.db.query(EvaluationRun)
-            .filter(EvaluationRun.agent_version_id == candidate_version_id, EvaluationRun.split == "holdout")
+            .filter(EvaluationRun.agent_version_id == candidate_version_id, EvaluationRun.split == "holdout",
+                    EvaluationRun.dataset_id == dataset_id, EvaluationRun.status == "COMPLETED")
             .order_by(EvaluationRun.created_at.desc())
             .first()
         )

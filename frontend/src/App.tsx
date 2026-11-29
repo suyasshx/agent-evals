@@ -11,6 +11,7 @@ import { ImprovementWorkflow } from "./pages/ImprovementWorkflow";
 import { OnlineSimulation } from "./pages/OnlineSimulation";
 import { LiveChat } from "./pages/LiveChat";
 import { Settings } from "./pages/Settings";
+import { AgentsDatasets } from "./pages/AgentsDatasets";
 
 export function App() {
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
@@ -40,6 +41,7 @@ export function App() {
         {activeTab === "improvement" && <ImprovementWorkflow />}
         {activeTab === "simulation" && <OnlineSimulation />}
         {activeTab === "chat" && <LiveChat />}
+        {activeTab === "agents" && <AgentsDatasets />}
         {activeTab === "settings" && <Settings />}
       </main>
 
