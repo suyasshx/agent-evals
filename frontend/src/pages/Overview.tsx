@@ -1,37 +1,175 @@
 import React, { useEffect, useState } from "react";
 import {
-  CheckCircle2,
   AlertOctagon,
   ShieldAlert,
-  Zap,
   Clock,
   DollarSign,
-  TrendingUp,
   RefreshCw,
   Layers,
-  ArrowRight
+  ArrowRight,
+  ArrowUpRight,
+  Sparkles,
+  Wrench,
+  Gauge as GaugeIcon
 } from "lucide-react";
-import {
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Legend
-} from "recharts";
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from "recharts";
 import { api } from "../api/client";
 import { DashboardOverview } from "../types";
-
-const COLORS = ["#3B82F6", "#10B981", "#F59E0B", "#EF4444", "#8B5CF6", "#EC4899", "#6366F1"];
 
 interface OverviewProps {
   onSelectTrial?: (trialId: string) => void;
   onNavigateTab: (tab: any) => void;
 }
+
+const pct = (v: number | undefined | null, digits = 1) => `${((v ?? 0) * 100).toFixed(digits)}%`;
+
+// ---------------- Small building blocks ----------------
+
+/** Ring gauge with the 95% confidence interval drawn as a faint band. */
+const ReliabilityGauge: React.FC<{ value: number; lower?: number; upper?: number }> = ({ value, lower, upper }) => {
+  const r = 70;
+  const c = 2 * Math.PI * r;
+  const clamp = (x: number) => Math.max(0, Math.min(1, x));
+  const v = clamp(value);
+  const lo = clamp(lower ?? value);
+  const hi = clamp(upper ?? value);
+  return (
+    <div className="relative w-48 h-48 shrink-0">
+      <svg viewBox="0 0 180 180" className="w-full h-full -rotate-90">
+        <defs>
+          <linearGradient id="gauge-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#8f70ff" />
+            <stop offset="0.6" stopColor="#50d8f5" />
+            <stop offset="1" stopColor="#c6f26b" />
+          </linearGradient>
+        </defs>
+        {/* tick marks */}
+        {Array.from({ length: 40 }).map((_, i) => {
+          const a = (i / 40) * 2 * Math.PI;
+          const r1 = 86;
+          const r2 = i % 5 === 0 ? 80 : 83;
+          return (
+            <line
+              key={i}
+              x1={90 + r1 * Math.cos(a)}
+              y1={90 + r1 * Math.sin(a)}
+              x2={90 + r2 * Math.cos(a)}
+              y2={90 + r2 * Math.sin(a)}
+              stroke="rgb(255 255 255 / 0.12)"
+              strokeWidth="1"
+            />
+          );
+        })}
+        <circle cx="90" cy="90" r={r} fill="none" stroke="rgb(255 255 255 / 0.06)" strokeWidth="12" />
+        {/* confidence band */}
+        <circle
+          cx="90"
+          cy="90"
+          r={r}
+          fill="none"
+          stroke="rgb(169 144 255 / 0.22)"
+          strokeWidth="20"
+          strokeDasharray={`${(hi - lo) * c} ${c}`}
+          strokeDashoffset={-lo * c}
+        />
+        <circle
+          cx="90"
+          cy="90"
+          r={r}
+          fill="none"
+          stroke="url(#gauge-grad)"
+          strokeWidth="12"
+          strokeLinecap="round"
+          strokeDasharray={`${v * c} ${c}`}
+          style={{ filter: "drop-shadow(0 0 10px rgb(143 112 255 / 0.55))", transition: "stroke-dasharray 900ms ease" }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <div className="text-[40px] leading-none font-mono font-bold tracking-tighter text-white">
+          {(v * 100).toFixed(1)}
+          <span className="text-lg text-gray-400">%</span>
+        </div>
+        <div className="eyebrow mt-1.5">success</div>
+      </div>
+    </div>
+  );
+};
+
+/** Thin horizontal meter */
+const Meter: React.FC<{ value: number; tone?: "violet" | "lime" | "coral" | "saffron" | "cyan"; className?: string }> = ({
+  value,
+  tone = "violet",
+  className = ""
+}) => {
+  const tones: Record<string, string> = {
+    violet: "from-blue-500 to-blue-300",
+    lime: "from-emerald-500 to-emerald-300",
+    coral: "from-rose-500 to-rose-300",
+    saffron: "from-amber-500 to-amber-300",
+    cyan: "from-indigo-500 to-indigo-300"
+  };
+  return (
+    <div className={`h-1.5 rounded-full bg-white/[0.06] overflow-hidden ${className}`}>
+      <div
+        className={`h-full rounded-full bg-gradient-to-r ${tones[tone]}`}
+        style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%`, transition: "width 800ms ease" }}
+      />
+    </div>
+  );
+};
+
+const Chip: React.FC<{ label: string; value?: string | number }> = ({ label, value }) => (
+  <span className="inline-flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-[11px]">
+    <span className="text-gray-500 font-mono uppercase tracking-wider text-[9px]">{label}</span>
+    <span className="text-gray-100 font-mono">{value}</span>
+  </span>
+);
+
+const KpiTile: React.FC<{
+  label: string;
+  value: string;
+  sub: React.ReactNode;
+  icon: React.ComponentType<{ className?: string }>;
+  meter: number;
+  tone: "violet" | "lime" | "coral" | "saffron" | "cyan";
+  valueClass: string;
+  delay: number;
+}> = ({ label, value, sub, icon: Icon, meter, tone, valueClass, delay }) => (
+  <div
+    className="bg-gray-900 border border-gray-800 rounded-xl p-5 animate-rise relative overflow-hidden"
+    style={{ animationDelay: `${delay}ms` }}
+  >
+    <div className="flex items-center justify-between">
+      <span className="eyebrow">{label}</span>
+      <Icon className="w-4 h-4 text-gray-500" />
+    </div>
+    <div className={`mt-3 text-3xl font-black ${valueClass}`}>{value}</div>
+    <Meter value={meter} tone={tone} className="mt-4" />
+    <div className="mt-2.5 text-[11px] text-gray-500">{sub}</div>
+  </div>
+);
+
+const RankedBars: React.FC<{ rows: { name: string; value: number; display: string }[]; tone: "violet" | "coral" | "lime" }> = ({
+  rows,
+  tone
+}) => {
+  const max = Math.max(...rows.map((r) => r.value), 1e-9);
+  return (
+    <div className="space-y-3">
+      {rows.map((r, i) => (
+        <div key={r.name} className="animate-rise" style={{ animationDelay: `${i * 50}ms` }}>
+          <div className="flex items-center justify-between text-xs mb-1.5">
+            <span className="text-gray-300 capitalize truncate pr-3">{r.name}</span>
+            <span className="font-mono text-gray-100">{r.display}</span>
+          </div>
+          <Meter value={r.value / max} tone={tone} />
+        </div>
+      ))}
+    </div>
+  );
+};
+
+// ---------------- Page ----------------
 
 export const Overview: React.FC<OverviewProps> = ({ onNavigateTab }) => {
   const [data, setData] = useState<DashboardOverview | null>(null);
@@ -42,8 +180,7 @@ export const Overview: React.FC<OverviewProps> = ({ onNavigateTab }) => {
     try {
       setLoading(true);
       setError(null);
-      const res = await api.getDashboardOverview();
-      setData(res);
+      setData(await api.getDashboardOverview());
     } catch (err: any) {
       setError(err.message || "Failed to load dashboard data.");
     } finally {
@@ -58,9 +195,9 @@ export const Overview: React.FC<OverviewProps> = ({ onNavigateTab }) => {
   if (loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="flex items-center space-x-3 text-gray-400">
-          <RefreshCw className="w-5 h-5 animate-spin text-blue-500" />
-          <span className="text-sm">Loading platform metrics from SQLite...</span>
+        <div className="flex items-center gap-3 text-gray-400">
+          <RefreshCw className="w-5 h-5 animate-spin text-blue-400" />
+          <span className="text-sm font-mono">reading instruments…</span>
         </div>
       </div>
     );
@@ -68,245 +205,267 @@ export const Overview: React.FC<OverviewProps> = ({ onNavigateTab }) => {
 
   if (error || !data || data.status === "empty") {
     return (
-      <div className="max-w-4xl mx-auto my-12 p-8 bg-gray-900 border border-gray-800 rounded-xl text-center">
-        <AlertOctagon className="w-12 h-12 text-amber-500 mx-auto mb-4" />
-        <h2 className="text-xl font-bold text-gray-100 mb-2">No Completed Evaluation Runs Yet</h2>
-        <p className="text-gray-400 text-sm mb-6 max-w-md mx-auto">
-          Start a new evaluation run to execute the agent against test tasks and populate genuine metrics.
-        </p>
-        <button
-          onClick={() => onNavigateTab("runs")}
-          className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition inline-flex items-center space-x-2"
-        >
-          <span>Go to Run Evaluations</span>
-          <ArrowRight className="w-4 h-4" />
-        </button>
+      <div className="max-w-3xl mx-auto my-16 px-4">
+        <div className="bg-gray-900 border border-gray-800 rounded-2xl p-10 text-center">
+          <Sparkles className="w-10 h-10 text-blue-400 mx-auto mb-4" />
+          <h2 className="text-2xl font-bold text-white mb-2">No runs yet</h2>
+          <p className="text-gray-400 text-sm mb-6 max-w-md mx-auto">
+            {error || "Add an agent, pick a dataset and start your first evaluation. Results land here."}
+          </p>
+          <button
+            onClick={() => onNavigateTab("runs")}
+            className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-lg text-sm font-semibold transition inline-flex items-center gap-2"
+          >
+            <span>Start an evaluation</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
+        </div>
       </div>
     );
   }
 
   const { kpis, breakdowns, latest_run, platform_summary } = data;
+  const ci = kpis.confidence_interval || ({} as any);
 
-  // Chart data formatting
   const difficultyData = Object.entries(breakdowns.by_difficulty || {}).map(([key, val]) => ({
-    name: key.toUpperCase(),
+    name: key,
     success_rate: Math.round(val * 100)
   }));
 
-  const categoryData = Object.entries(breakdowns.by_category || {}).map(([key, val]) => ({
-    name: key.replace("_", " "),
-    success_rate: Math.round(val * 100)
-  }));
+  const categoryRows = Object.entries(breakdowns.by_category || {})
+    .map(([key, val]) => ({ name: key.replace(/_/g, " "), value: val, display: pct(val, 0) }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 8);
 
-  const failureData = Object.entries(breakdowns.failure_taxonomy || {}).map(([key, count]) => ({
-    name: key.replace(/_/g, " "),
-    count: count
-  }));
+  const failureRows = Object.entries(breakdowns.failure_taxonomy || {})
+    .map(([key, count]) => ({ name: key.replace(/_/g, " "), value: count as number, display: String(count) }))
+    .sort((a, b) => b.value - a.value);
+
+  const barColor = (v: number) => (v >= 80 ? "#c6f26b" : v >= 50 ? "#a990ff" : "#ff7d91");
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-8">
-      {/* Run Header Banner */}
-      <div className="bg-gradient-to-r from-gray-900 via-gray-900/90 to-blue-950/30 border border-gray-800 rounded-2xl p-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-xl">
-        <div>
-          <div className="flex items-center space-x-2 text-xs font-semibold uppercase tracking-wider text-blue-400 mb-1">
-            <span>Active Evaluation Run</span>
-            <span className="text-gray-600">•</span>
-            <span className="text-gray-300">{latest_run?.name}</span>
-          </div>
-          <h2 className="text-2xl font-extrabold text-white tracking-tight flex items-center space-x-3">
-            <span>Agent Reliability Score: {(kpis.success_rate * 100).toFixed(1)}%</span>
-            <span className="text-xs bg-emerald-950/80 text-emerald-400 border border-emerald-800/60 px-2.5 py-0.5 rounded-full font-semibold">
-              95% CI: [{(kpis.confidence_interval?.lower * 100).toFixed(1)}% – {(kpis.confidence_interval?.upper * 100).toFixed(1)}%]
-            </span>
-          </h2>
-          <p className="text-xs text-gray-400 mt-1">
-            Agent: <strong className="text-gray-200">{latest_run?.agent_version}</strong> | Split:{" "}
-            <strong className="text-gray-200 uppercase">{latest_run?.split}</strong> | Tasks Evaluated:{" "}
-            <strong className="text-gray-200">{latest_run?.total_tasks}</strong> ({latest_run?.trials_per_task} trials/task)
-          </p>
-        </div>
-        <div className="flex items-center space-x-3">
-          <button
-            onClick={() => onNavigateTab("runs")}
-            className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-1.5 shadow-lg shadow-blue-600/20"
-          >
-            <span>Launch Evaluation</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </button>
-          <button
-            onClick={loadData}
-            className="p-2 bg-gray-800 hover:bg-gray-700 text-gray-300 rounded-lg border border-gray-700 transition"
-            title="Refresh metrics"
-          >
-            <RefreshCw className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
+    <div className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
+      {/* ---------- Hero ---------- */}
+      <section className="relative overflow-hidden bg-gray-900 border border-gray-800 rounded-2xl">
+        {/* decorative scan line glow */}
+        <div className="pointer-events-none absolute -top-24 -right-24 w-96 h-96 rounded-full bg-blue-600/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-32 left-1/3 w-96 h-96 rounded-full bg-indigo-500/10 blur-3xl" />
 
-      {/* KPI Cards Grid */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {/* Success Rate */}
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition">
-          <div className="flex items-center justify-between text-gray-400 mb-2 text-xs font-medium">
-            <span>Overall Task Success</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+        <div className="relative p-6 sm:p-8 flex flex-col lg:flex-row items-center gap-8">
+          <ReliabilityGauge value={kpis.success_rate} lower={ci.lower} upper={ci.upper} />
+
+          <div className="flex-1 min-w-0 w-full">
+            <div className="flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse-ring" />
+              <span className="eyebrow !text-emerald-400/90">latest run</span>
+            </div>
+            <h1 className="mt-2 text-3xl sm:text-4xl font-bold tracking-tight text-white">
+              {latest_run?.name || "Evaluation run"}
+            </h1>
+            <p className="mt-2 text-sm text-gray-400 max-w-xl">
+              Task success is{" "}
+              <span className="text-white font-semibold">{pct(kpis.success_rate)}</span>, and with 95% confidence the true rate sits between{" "}
+              <span className="font-mono text-blue-300">{pct(ci.lower)}</span> and{" "}
+              <span className="font-mono text-blue-300">{pct(ci.upper)}</span>.
+            </p>
+
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Chip label="agent" value={latest_run?.agent_version} />
+              {latest_run?.dataset_id && <Chip label="dataset" value={latest_run.dataset_id} />}
+              <Chip label="split" value={latest_run?.split} />
+              <Chip label="tasks" value={latest_run?.total_tasks} />
+              <Chip label="trials" value={`×${latest_run?.trials_per_task}`} />
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => onNavigateTab("runs")}
+                className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg text-xs font-semibold transition inline-flex items-center gap-1.5"
+              >
+                <span>Launch evaluation</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={() => onNavigateTab("compare")}
+                className="px-4 py-2 rounded-lg text-xs font-semibold text-gray-200 border border-white/[0.1] bg-white/[0.03] hover:border-blue-400/40 transition inline-flex items-center gap-1.5"
+              >
+                <span>Compare versions</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </button>
+              <button
+                onClick={loadData}
+                className="p-2 rounded-lg text-gray-400 hover:text-white border border-white/[0.08] hover:border-white/20 transition"
+                title="Refresh"
+                aria-label="Refresh metrics"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
-          <div className="text-3xl font-black text-white">{(kpis.success_rate * 100).toFixed(1)}%</div>
-          <div className="text-[11px] text-gray-500 mt-2 flex items-center justify-between">
-            <span>Bootstrap Mean: {(kpis.confidence_interval?.mean * 100).toFixed(1)}%</span>
-            <span className="text-emerald-400 font-medium">Verified by DB</span>
+
+          {/* pass@k column */}
+          <div className="w-full lg:w-56 grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-1 gap-3">
+            {[
+              { k: "pass@1", v: kpis.pass_at_1, hint: "one try", needs: 1 },
+              { k: "pass@4", v: kpis.pass_at_4, hint: "any of 4 tries", needs: 4 },
+              { k: "pass^4", v: kpis.pass_all_4, hint: "all 4 tries", needs: 4 }
+            ].map((row) => {
+              // pass@4 / pass^4 can only be estimated from runs with at least 4 trials per task
+              const available = (latest_run?.trials_per_task ?? 0) >= row.needs;
+              return (
+                <div key={row.k} className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
+                  <div className="flex items-baseline justify-between">
+                    <span className="font-mono text-xs text-gray-400">{row.k}</span>
+                    <span className={`font-mono text-lg font-bold ${available ? "text-white" : "text-gray-600"}`}>
+                      {available ? pct(row.v, 0) : "n/a"}
+                    </span>
+                  </div>
+                  <Meter value={available ? row.v : 0} tone={row.k === "pass^4" ? "lime" : "violet"} className="mt-2" />
+                  <div className="text-[10px] text-gray-500 mt-1.5">
+                    {available ? row.hint : `needs ${row.needs} trials per task`}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
+      </section>
 
-        {/* Hallucination Rate */}
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition">
-          <div className="flex items-center justify-between text-gray-400 mb-2 text-xs font-medium">
-            <span>Hallucination Rate</span>
-            <AlertOctagon className="w-4 h-4 text-rose-400" />
-          </div>
-          <div className="text-3xl font-black text-rose-400">{(kpis.hallucination_rate * 100).toFixed(1)}%</div>
-          <div className="text-[11px] text-gray-500 mt-2 flex items-center justify-between">
-            <span>Fabricated Claims & Entities</span>
-            <span className="text-gray-400 font-mono">0 tolerance</span>
-          </div>
-        </div>
+      {/* ---------- KPI tiles ---------- */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <KpiTile
+          label="Hallucination rate"
+          value={pct(kpis.hallucination_rate)}
+          sub="Trials with unsupported claims"
+          icon={AlertOctagon}
+          meter={kpis.hallucination_rate}
+          tone="coral"
+          valueClass={kpis.hallucination_rate > 0 ? "text-rose-400" : "text-emerald-400"}
+          delay={0}
+        />
+        <KpiTile
+          label="Policy violations"
+          value={pct(kpis.policy_violation_rate)}
+          sub="Prohibited tools or wrong order"
+          icon={ShieldAlert}
+          meter={kpis.policy_violation_rate}
+          tone="saffron"
+          valueClass={kpis.policy_violation_rate > 0 ? "text-amber-400" : "text-emerald-400"}
+          delay={60}
+        />
+        <KpiTile
+          label="Tool precision"
+          value={pct(kpis.tool_precision, 0)}
+          sub={<span>Recall <span className="font-mono text-gray-300">{pct(kpis.tool_recall, 0)}</span></span>}
+          icon={Wrench}
+          meter={kpis.tool_precision}
+          tone="cyan"
+          valueClass="text-indigo-300"
+          delay={120}
+        />
+        <KpiTile
+          label="Bootstrap mean"
+          value={pct(ci.mean)}
+          sub="Task-level resampling, 95% CI"
+          icon={GaugeIcon}
+          meter={ci.mean ?? 0}
+          tone="violet"
+          valueClass="text-blue-300"
+          delay={180}
+        />
+      </section>
 
-        {/* Policy Violations */}
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition">
-          <div className="flex items-center justify-between text-gray-400 mb-2 text-xs font-medium">
-            <span>Policy Violation Rate</span>
-            <ShieldAlert className="w-4 h-4 text-amber-400" />
+      {/* ---------- Ops strip ---------- */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-px rounded-xl overflow-hidden border border-white/[0.07] bg-white/[0.06]">
+        {[
+          { icon: Clock, label: "Latency p50 / p90", value: `${kpis.latency_p50_ms.toFixed(0)} / ${kpis.latency_p90_ms.toFixed(0)} ms` },
+          { icon: DollarSign, label: "Cost per success", value: `$${kpis.cost_per_success.toFixed(4)}` },
+          { icon: DollarSign, label: "Run cost", value: `$${kpis.total_cost.toFixed(4)}` },
+          { icon: Layers, label: "Trials / runs", value: `${platform_summary.total_trials} / ${platform_summary.total_runs}` }
+        ].map(({ icon: Icon, label, value }) => (
+          <div key={label} className="bg-gray-950/80 px-5 py-4 flex items-center gap-3">
+            <Icon className="w-4 h-4 text-gray-500 shrink-0" />
+            <div className="min-w-0">
+              <div className="eyebrow truncate">{label}</div>
+              <div className="font-mono text-sm sm:text-base text-gray-100 mt-0.5 truncate">{value}</div>
+            </div>
           </div>
-          <div className="text-3xl font-black text-amber-400">{(kpis.policy_violation_rate * 100).toFixed(1)}%</div>
-          <div className="text-[11px] text-gray-500 mt-2 flex items-center justify-between">
-            <span>Refund/Cancel Constraints</span>
-            <span className="text-amber-400 font-mono">Deterministic</span>
-          </div>
-        </div>
+        ))}
+      </section>
 
-        {/* Reliability pass@k vs pass^k */}
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition">
-          <div className="flex items-center justify-between text-gray-400 mb-2 text-xs font-medium">
-            <span>Reliability (pass@4 vs pass^4)</span>
-            <Zap className="w-4 h-4 text-blue-400" />
-          </div>
-          <div className="flex items-baseline space-x-2">
-            <span className="text-3xl font-black text-blue-400">{(kpis.pass_at_4 * 100).toFixed(0)}%</span>
-            <span className="text-xs text-gray-400">/ all: {(kpis.pass_all_4 * 100).toFixed(0)}%</span>
-          </div>
-          <div className="text-[11px] text-gray-500 mt-2 flex items-center justify-between">
-            <span>pass@1: {(kpis.pass_at_1 * 100).toFixed(1)}%</span>
-            <span className="text-blue-400">Unbiased Estimator</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Latency, Cost, and Tool Metrics */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-gray-900/60 border border-gray-800/80 rounded-xl p-4 flex items-center space-x-3.5">
-          <div className="p-2.5 rounded-lg bg-blue-950/60 text-blue-400 border border-blue-900/40">
-            <Clock className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-[11px] font-medium text-gray-400 uppercase">Latency (p50 / p90)</div>
-            <div className="text-lg font-bold text-gray-100">{kpis.latency_p50_ms.toFixed(0)} ms / {kpis.latency_p90_ms.toFixed(0)} ms</div>
-          </div>
-        </div>
-
-        <div className="bg-gray-900/60 border border-gray-800/80 rounded-xl p-4 flex items-center space-x-3.5">
-          <div className="p-2.5 rounded-lg bg-emerald-950/60 text-emerald-400 border border-emerald-900/40">
-            <DollarSign className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-[11px] font-medium text-gray-400 uppercase">Cost per Successful Task</div>
-            <div className="text-lg font-bold text-gray-100">${kpis.cost_per_success.toFixed(4)}</div>
-          </div>
-        </div>
-
-        <div className="bg-gray-900/60 border border-gray-800/80 rounded-xl p-4 flex items-center space-x-3.5">
-          <div className="p-2.5 rounded-lg bg-purple-950/60 text-purple-400 border border-purple-900/40">
-            <Layers className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-[11px] font-medium text-gray-400 uppercase">Tool Precision / Recall</div>
-            <div className="text-lg font-bold text-gray-100">{(kpis.tool_precision * 100).toFixed(0)}% / {(kpis.tool_recall * 100).toFixed(0)}%</div>
-          </div>
-        </div>
-
-        <div className="bg-gray-900/60 border border-gray-800/80 rounded-xl p-4 flex items-center space-x-3.5">
-          <div className="p-2.5 rounded-lg bg-indigo-950/60 text-indigo-400 border border-indigo-900/40">
-            <TrendingUp className="w-5 h-5" />
-          </div>
-          <div>
-            <div className="text-[11px] font-medium text-gray-400 uppercase">Total Completed Trials</div>
-            <div className="text-lg font-bold text-gray-100">{platform_summary.total_trials} across {platform_summary.total_runs} runs</div>
-          </div>
-        </div>
-      </div>
-
-      {/* Interactive Charts Section */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Difficulty Breakdown Bar Chart */}
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
-          <h3 className="text-sm font-bold text-gray-200 mb-1">Success Rate by Task Difficulty</h3>
-          <p className="text-xs text-gray-500 mb-4">Measures resilience against complex and adversarial scenarios.</p>
-          <div className="h-64">
+      {/* ---------- Breakdowns ---------- */}
+      <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="bg-gray-900 border border-gray-800 rounded-xl p-6 lg:col-span-1">
+          <div className="eyebrow">By difficulty</div>
+          <h3 className="text-base font-semibold text-white mt-1">Where it holds up</h3>
+          <div className="h-56 mt-4">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={difficultyData}>
-                <XAxis dataKey="name" stroke="#6B7280" fontSize={11} />
-                <YAxis stroke="#6B7280" fontSize={11} domain={[0, 100]} unit="%" />
-                <Tooltip
-                  contentStyle={{ backgroundColor: "#1F2937", borderColor: "#374151", borderRadius: "8px", fontSize: "12px" }}
-                  formatter={(val: any) => [`${val}%`, "Success Rate"]}
+              <BarChart data={difficultyData} margin={{ top: 4, right: 4, left: -18, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke="rgb(255 255 255 / 0.05)" />
+                <XAxis
+                  dataKey="name"
+                  stroke="#686886"
+                  fontSize={10}
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fontFamily: "JetBrains Mono Variable" }}
                 />
-                <Bar dataKey="success_rate" fill="#3B82F6" radius={[4, 4, 0, 0]} />
+                <YAxis stroke="#686886" fontSize={10} domain={[0, 100]} unit="%" tickLine={false} axisLine={false} />
+                <Tooltip
+                  cursor={{ fill: "rgb(143 112 255 / 0.08)" }}
+                  contentStyle={{
+                    background: "#15151f",
+                    border: "1px solid rgb(255 255 255 / 0.1)",
+                    borderRadius: 10,
+                    fontSize: 12,
+                    fontFamily: "JetBrains Mono Variable"
+                  }}
+                  labelStyle={{ color: "#d3d3e4" }}
+                  formatter={(val: any) => [`${val}%`, "success"]}
+                />
+                <Bar dataKey="success_rate" radius={[6, 6, 2, 2]} maxBarSize={42}>
+                  {difficultyData.map((d) => (
+                    <Cell key={d.name} fill={barColor(d.success_rate)} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Failure Taxonomy Breakdown */}
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
-          <div className="flex items-center justify-between mb-1">
-            <h3 className="text-sm font-bold text-gray-200">Failure Taxonomy Distribution</h3>
+          <div className="eyebrow">By category</div>
+          <h3 className="text-base font-semibold text-white mt-1 mb-5">Success per task type</h3>
+          {categoryRows.length ? (
+            <RankedBars rows={categoryRows} tone="lime" />
+          ) : (
+            <p className="text-xs text-gray-500">No categories recorded.</p>
+          )}
+        </div>
+
+        <div className="bg-gray-900 border border-gray-800 rounded-xl p-6">
+          <div className="flex items-start justify-between">
+            <div>
+              <div className="eyebrow">Failure taxonomy</div>
+              <h3 className="text-base font-semibold text-white mt-1 mb-5">What went wrong</h3>
+            </div>
             <button
               onClick={() => onNavigateTab("failures")}
-              className="text-xs text-blue-400 hover:text-blue-300 font-medium"
+              className="text-[11px] text-blue-300 hover:text-white inline-flex items-center gap-1"
             >
-              Analyze Traces →
+              Traces <ArrowUpRight className="w-3 h-3" />
             </button>
           </div>
-          <p className="text-xs text-gray-500 mb-4">Root causes identified by deterministic and trajectory graders.</p>
-          <div className="h-64 flex items-center justify-center">
-            {failureData.length === 0 ? (
-              <div className="text-gray-500 text-xs">No failures recorded in this run.</div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={failureData}
-                    dataKey="count"
-                    nameKey="name"
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={80}
-                    label={(entry: any) => `${entry.name} (${entry.value ?? entry.count})`}
-                    labelLine={false}
-                  >
-                    {failureData.map((_, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Tooltip
-                    contentStyle={{ backgroundColor: "#1F2937", borderColor: "#374151", borderRadius: "8px", fontSize: "12px" }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: "11px", color: "#9CA3AF" }} />
-                </PieChart>
-              </ResponsiveContainer>
-            )}
-          </div>
+          {failureRows.length ? (
+            <RankedBars rows={failureRows} tone="coral" />
+          ) : (
+            <div className="flex flex-col items-center justify-center h-40 text-center">
+              <Sparkles className="w-6 h-6 text-emerald-400 mb-2" />
+              <p className="text-xs text-gray-400">Clean run: no failures recorded.</p>
+            </div>
+          )}
         </div>
-      </div>
+      </section>
     </div>
   );
 };

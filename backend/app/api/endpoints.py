@@ -240,9 +240,25 @@ def get_trial_details(trial_id: str, db: Session = Depends(get_db)):
     if not trial:
         raise HTTPException(status_code=404, detail="Trial not found.")
 
+    # Include the task itself (what the agent was asked and what was expected), so the
+    # trace can be read on its own.
+    run = trial.run
+    dataset_id = (run.dataset_id if run else None) or BUILTIN_DATASET_ID
+    task = None
+    try:
+        if dataset_exists(db, dataset_id):
+            task = next((t for t in load_tasks(dataset_id=dataset_id, db=db) if t.get("id") == trial.task_id), None)
+    except Exception:
+        task = None
+
     return {
         "id": trial.id,
         "run_id": trial.run_id,
+        "run_name": run.run_name if run else None,
+        "agent_version": run.agent_version_id if run else None,
+        "dataset_id": dataset_id,
+        "task_input": task.get("input") if task else None,
+        "task_expected": task.get("expected") if task else None,
         "task_id": trial.task_id,
         "task_split": trial.task_split,
         "trial_index": trial.trial_index,

@@ -63,8 +63,50 @@ export const auth = {
     const data = await resp.json();
     setSession({ token: data.access_token, username: data.username, role: data.role });
   },
-  logout: () => setSession(null)
+  logout: () => setSession(null),
+  config: async (): Promise<{ allow_signup: boolean; signup_role: string }> => {
+    const resp = await fetch(`${BASE_URL}/auth/config`);
+    if (!resp.ok) return { allow_signup: false, signup_role: "viewer" };
+    return resp.json();
+  },
+  signup: async (username: string, password: string) => {
+    const resp = await fetch(`${BASE_URL}/auth/signup`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username, password })
+    });
+    if (!resp.ok) {
+      if (resp.status === 429) throw new Error("Too many attempts. Wait a minute and try again.");
+      let detail = "Couldn't create the account.";
+      try {
+        const body = await resp.json();
+        if (typeof body.detail === "string") detail = body.detail;
+        else if (Array.isArray(body.detail)) {
+          const field = body.detail[0]?.loc?.slice(-1)[0];
+          detail =
+            field === "username"
+              ? "Username: 3–32 letters, digits, dots, dashes or underscores."
+              : field === "password"
+              ? "Password must be 12–128 characters."
+              : body.detail[0]?.msg || detail;
+        }
+      } catch {
+        /* keep default message */
+      }
+      throw new Error(detail);
+    }
+    const data = await resp.json();
+    setSession({ token: data.access_token, username: data.username, role: data.role });
+  }
 };
+
+export interface ManagedUser {
+  id: number;
+  username: string;
+  role: "admin" | "reviewer" | "viewer";
+  is_active: boolean;
+  created_at: string | null;
+}
 
 async function fetchJson<T>(url: string, options?: RequestInit): Promise<T> {
   const headers = new Headers(options?.headers);
@@ -141,6 +183,15 @@ export const api = {
     fetchJson<VersionComparisonReport>(
       `${BASE_URL}/versions/compare?${new URLSearchParams({ v1, v2, split, dataset_id: datasetId }).toString()}`
     ),
+
+  // Users (admins only)
+  listUsers: () => fetchJson<ManagedUser[]>(`${BASE_URL}/auth/users`),
+  updateUser: (userId: number, changes: { role?: ManagedUser["role"]; is_active?: boolean }) =>
+    fetchJson<ManagedUser>(`${BASE_URL}/auth/users/${userId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(changes)
+    }),
 
   // Agents & Datasets
   listAgents: () => fetchJson<AgentInfo[]>(`${BASE_URL}/agents`),

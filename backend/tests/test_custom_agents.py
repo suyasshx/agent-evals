@@ -213,6 +213,9 @@ def test_full_run_with_http_agent(client, example_agent):
     assert [t["task_id"] for t in failed] == ["unknown-001"]
     detail = client.get(f"/api/trials/{failed[0]['id']}").json()
     assert detail["failure_category"] == "unsupported_or_fabricated_claim"
+    assert detail["task_input"] == "What's the population of Mars?"
+    assert detail["dataset_id"] == "math-e2e" and detail["agent_version"] == "math-e2e"
+    assert "contains_any" in detail["task_expected"]
 
 
 def test_run_rules(client, example_agent):

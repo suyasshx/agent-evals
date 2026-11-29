@@ -26,7 +26,7 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
 
         # Login endpoint has a stricter limit to slow brute force. It gets its own bucket so
         # normal browsing doesn't use up a visitor's login attempts.
-        is_login = request.url.path == "/api/auth/login"
+        is_login = request.url.path in ("/api/auth/login", "/api/auth/signup")
         limit = 15 if is_login else self.max_requests_per_minute
         bucket = f"{client_ip}:login" if is_login else client_ip
 
