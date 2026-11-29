@@ -5,11 +5,19 @@ import json
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional, Tuple
 import httpx
+import logging
 from sqlalchemy.orm import Session
 
 from .schemas import AgentTrajectory, AgentStep, ToolCallRecord
 from ..tools.registry import TOOL_DEFINITIONS, execute_tool
 from ..db.models import Order, Customer, RefundRecord
+
+logger = logging.getLogger("agent_evals.agent")
+
+# USD per 1M (input, output) tokens, for cost estimates. Add your models here.
+MODEL_PRICES_PER_MILLION: Dict[str, Tuple[float, float]] = {
+    "gpt-4o-mini": (0.15, 0.60),
+}
 
 # In-memory response cache for non-state-changing model calls
 _RESPONSE_CACHE: Dict[str, Any] = {}
@@ -27,10 +35,12 @@ class AgentRunner:
         self.model_name = model_name
         self.temperature = temperature
         self.max_steps = max_steps
-        self.api_key = api_key or os.getenv("OPENAI_API_KEY", "")
-        self.api_base = api_base or os.getenv("OPENAI_API_BASE", "https://api.openai.com/v1")
-        # Automatically use deterministic mock if no API key is provided or use_mock is set
-        self.use_mock = use_mock or not bool(self.api_key)
+        self.api_key = api_key if api_key is not None else os.getenv("OPENAI_API_KEY", "")
+        self.api_base = (api_base or os.getenv("OPENAI_API_BASE") or "https://api.openai.com/v1").rstrip("/")
+        # Mock mode only when asked for. Live mode with no key sends no Authorization header
+        # (fine for local servers such as Ollama); a provider that needs one returns an error
+        # that shows up on the trial, instead of the run silently switching to the mock.
+        self.use_mock = use_mock
 
     def _get_cache_key(self, prompt: str, user_input: str) -> str:
         return f"{self.model_name}:{self.temperature}:{hash(prompt)}:{hash(user_input)}"
@@ -64,14 +74,75 @@ class AgentRunner:
 
         trajectory.latency_ms = round((time.time() - start_time) * 1000, 2)
         
-        # Calculate cost estimate ($0.15/1M input, $0.60/1M output for gpt-4o-mini)
-        input_cost = (trajectory.prompt_tokens / 1_000_000) * 0.15
-        output_cost = (trajectory.completion_tokens / 1_000_000) * 0.60
-        trajectory.estimated_cost = round(input_cost + output_cost, 6)
+        trajectory.estimated_cost = self._estimate_cost(trajectory)
 
         # Snapshot final DB state
         trajectory.final_db_state = self._extract_relevant_db_state(db, user_input)
         
+        return trajectory
+
+    def _estimate_cost(self, trajectory: AgentTrajectory) -> float:
+        """USD estimate from token counts. Only models with a known price get one; others are 0."""
+        price = MODEL_PRICES_PER_MILLION.get(self.model_name)
+        if not price:
+            return 0.0
+        return round(trajectory.prompt_tokens / 1_000_000 * price[0] + trajectory.completion_tokens / 1_000_000 * price[1], 6)
+
+    def _auth_headers(self) -> Dict[str, str]:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        return headers
+
+    def run_without_tools(
+        self,
+        task_id: str,
+        user_input: str,
+        system_prompt: str,
+        context: Any = None,
+        agent_version: str = ""
+    ) -> AgentTrajectory:
+        """Ask the model once, with no tools. Used for custom datasets, whose tools live in
+        your own agent rather than in this app."""
+        start_time = time.time()
+        trajectory = AgentTrajectory(
+            task_id=task_id, agent_version=agent_version, model_name=self.model_name, user_input=user_input
+        )
+        user_content = user_input
+        if context is not None:
+            user_content = user_input + "\n\nContext:\n" + json.dumps(context, ensure_ascii=False)
+        messages = []
+        if system_prompt:
+            messages.append({"role": "system", "content": system_prompt})
+        messages.append({"role": "user", "content": user_content})
+        try:
+            resp = httpx.post(
+                f"{self.api_base}/chat/completions",
+                headers=self._auth_headers(),
+                json={"model": self.model_name, "messages": messages, "temperature": self.temperature},
+                timeout=60.0,
+            )
+            if resp.status_code != 200:
+                logger.error("LLM API error %s: %s", resp.status_code, resp.text[:500])
+                trajectory.is_error = True
+                trajectory.error_message = f"LLM API error (HTTP {resp.status_code}). See server logs."
+            else:
+                res_json = resp.json()
+                usage = res_json.get("usage") or {}
+                trajectory.prompt_tokens = int(usage.get("prompt_tokens") or 0)
+                trajectory.completion_tokens = int(usage.get("completion_tokens") or 0)
+                trajectory.total_tokens = trajectory.prompt_tokens + trajectory.completion_tokens
+                content = res_json["choices"][0]["message"].get("content") or ""
+                trajectory.final_answer = content
+                trajectory.steps.append(AgentStep(
+                    step_index=1, assistant_message=content, timestamp=datetime.now(timezone.utc).isoformat()
+                ))
+        except Exception as e:
+            logger.exception("LLM call failed")
+            trajectory.is_error = True
+            trajectory.error_message = f"LLM call failed ({type(e).__name__}). See server logs."
+        trajectory.latency_ms = round((time.time() - start_time) * 1000, 2)
+        trajectory.estimated_cost = self._estimate_cost(trajectory)
         return trajectory
 
     def _extract_relevant_db_state(self, db: Session, text: str) -> Dict[str, Any]:
@@ -379,7 +450,7 @@ class AgentRunner:
 
         for step_idx in range(1, self.max_steps + 1):
             try:
-                headers = {"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"}
+                headers = self._auth_headers()
                 payload = {
                     "model": self.model_name,
                     "messages": messages,
@@ -391,7 +462,10 @@ class AgentRunner:
                 resp = httpx.post(f"{self.api_base}/chat/completions", headers=headers, json=payload, timeout=45.0)
                 if resp.status_code != 200:
                     trajectory.is_error = True
-                    trajectory.error_message = f"LLM API error ({resp.status_code}): {resp.text}"
+                    # Keep the provider's response body out of stored (publicly viewable)
+                    # trial data: it can echo request details. Log it server-side instead.
+                    logger.error("LLM API error %s: %s", resp.status_code, resp.text[:500])
+                    trajectory.error_message = f"LLM API error (HTTP {resp.status_code}). See server logs."
                     return
 
                 res_json = resp.json()
@@ -440,5 +514,6 @@ class AgentRunner:
 
             except Exception as e:
                 trajectory.is_error = True
-                trajectory.error_message = f"Agent execution exception: {str(e)}"
+                logger.exception("Agent execution failed")
+                trajectory.error_message = f"Agent execution failed ({type(e).__name__}). See server logs."
                 break

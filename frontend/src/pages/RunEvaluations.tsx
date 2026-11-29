@@ -11,7 +11,7 @@ import {
   Sliders
 } from "lucide-react";
 import { api } from "../api/client";
-import { EvaluationRunSummary, TrialListItem } from "../types";
+import { EvaluationRunSummary, TrialListItem, AgentInfo, DatasetInfo, BUILTIN_DATASET_ID } from "../types";
 
 interface RunEvaluationsProps {
   onSelectTrial: (trialId: string) => void;
@@ -31,9 +31,38 @@ export const RunEvaluations: React.FC<RunEvaluationsProps> = ({ onSelectTrial })
   // New Run Form State
   const [runName, setRunName] = useState(`Evaluation Run ${new Date().toLocaleTimeString()}`);
   const [agentVersion, setAgentVersion] = useState("v1.0.0-baseline");
+  const [datasetId, setDatasetId] = useState(BUILTIN_DATASET_ID);
   const [split, setSplit] = useState("dev");
   const [trialsPerTask, setTrialsPerTask] = useState(2);
   const [useMock, setUseMock] = useState(true);
+  const [taskLimit, setTaskLimit] = useState<string>("25");
+  const [agents, setAgents] = useState<AgentInfo[]>([]);
+  const [datasets, setDatasets] = useState<DatasetInfo[]>([]);
+
+  const selectedAgent = agents.find((a) => a.id === agentVersion);
+  const selectedDataset = datasets.find((d) => d.id === datasetId);
+  const isHttpAgent = selectedAgent?.agent_type === "http";
+  // HTTP agents can't run the built-in dataset (it needs this app's own tools)
+  const availableDatasets = datasets.filter((d) => !(isHttpAgent && d.builtin));
+  const mockAllowed = !isHttpAgent && datasetId === BUILTIN_DATASET_ID;
+  const splitCount = (d?: DatasetInfo) =>
+    !d ? undefined : split === "dev" ? d.dev_count : split === "holdout" ? d.holdout_count : d.task_count;
+
+  useEffect(() => {
+    Promise.all([api.listAgents(), api.listDatasets()])
+      .then(([a, d]) => {
+        setAgents(a);
+        setDatasets(d);
+      })
+      .catch((err) => console.error(err));
+  }, []);
+
+  // Keep the dataset choice valid for the chosen agent
+  useEffect(() => {
+    if (datasets.length && !availableDatasets.some((d) => d.id === datasetId)) {
+      setDatasetId(availableDatasets[0]?.id ?? "");
+    }
+  }, [agentVersion, datasets]);
 
   const loadRuns = async () => {
     try {
@@ -82,10 +111,11 @@ export const RunEvaluations: React.FC<RunEvaluationsProps> = ({ onSelectTrial })
       const res = await api.createRun({
         run_name: runName,
         agent_version_id: agentVersion,
+        dataset_id: datasetId,
         split: split,
         trials_per_task: trialsPerTask,
-        use_mock: useMock,
-        task_limit: split === "holdout" ? 18 : 25
+        use_mock: mockAllowed && useMock,
+        task_limit: taskLimit ? Math.max(1, Math.min(500, Number(taskLimit))) : undefined
       });
       await loadRuns();
       setSelectedRunId(res.run_id);
@@ -115,7 +145,7 @@ export const RunEvaluations: React.FC<RunEvaluationsProps> = ({ onSelectTrial })
           <span>Configure & Launch Evaluation Experiment</span>
         </div>
 
-        <form onSubmit={handleStartRun} className="grid grid-cols-1 md:grid-cols-5 gap-4 items-end">
+        <form onSubmit={handleStartRun} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
           <div className="md:col-span-2">
             <label className="block text-xs font-medium text-gray-400 mb-1">Run Name</label>
             <input
@@ -134,8 +164,27 @@ export const RunEvaluations: React.FC<RunEvaluationsProps> = ({ onSelectTrial })
               onChange={(e) => setAgentVersion(e.target.value)}
               className="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-blue-500"
             >
-              <option value="v1.0.0-baseline">v1.0.0-baseline (Standard)</option>
-              <option value="v1.1.0-candidate">v1.1.0-candidate (Guardrails)</option>
+              {agents.length === 0 && <option value={agentVersion}>{agentVersion}</option>}
+              {agents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.id} ({a.agent_type === "http" ? "HTTP" : a.model_name})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-gray-400 mb-1">Dataset</label>
+            <select
+              value={datasetId}
+              onChange={(e) => setDatasetId(e.target.value)}
+              className="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-blue-500"
+            >
+              {availableDatasets.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -146,9 +195,9 @@ export const RunEvaluations: React.FC<RunEvaluationsProps> = ({ onSelectTrial })
               onChange={(e) => setSplit(e.target.value)}
               className="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-blue-500"
             >
-              <option value="dev">Dev Split (37 Tasks)</option>
-              <option value="holdout">Frozen Holdout (18 Tasks)</option>
-              <option value="all">Complete Dataset (55 Tasks)</option>
+              <option value="dev">Dev split{selectedDataset ? ` (${selectedDataset.dev_count} tasks)` : ""}</option>
+              <option value="holdout">Frozen holdout{selectedDataset ? ` (${selectedDataset.holdout_count} tasks)` : ""}</option>
+              <option value="all">All tasks{selectedDataset ? ` (${selectedDataset.task_count})` : ""}</option>
             </select>
           </div>
 
@@ -165,27 +214,46 @@ export const RunEvaluations: React.FC<RunEvaluationsProps> = ({ onSelectTrial })
             </select>
           </div>
 
-          <div className="md:col-span-5 flex items-center justify-between pt-2 border-t border-gray-800">
-            <div className="flex items-center space-x-2 text-xs text-gray-400">
-              <input
-                type="checkbox"
-                id="useMock"
-                checked={useMock}
-                onChange={(e) => setUseMock(e.target.checked)}
-                className="rounded border-gray-700 text-blue-600 focus:ring-0"
-              />
-              <label htmlFor="useMock">Use Deterministic Mock Agent (Zero API keys required, reproducible evaluation)</label>
-            </div>
+          <div>
+            <label className="block text-xs font-medium text-gray-400 mb-1">Max tasks</label>
+            <input
+              type="number"
+              min={1}
+              max={500}
+              value={taskLimit}
+              onChange={(e) => setTaskLimit(e.target.value)}
+              placeholder={`all (${splitCount(selectedDataset) ?? "?"})`}
+              className="w-full bg-gray-950 border border-gray-700 rounded-lg px-3 py-2 text-xs text-gray-200 focus:outline-none focus:border-blue-500"
+            />
+          </div>
+
+          <div className="md:col-span-4 flex items-center justify-between gap-4 pt-2 border-t border-gray-800">
+            {mockAllowed ? (
+              <div className="flex items-center space-x-2 text-xs text-gray-400">
+                <input
+                  type="checkbox"
+                  id="useMock"
+                  checked={useMock}
+                  onChange={(e) => setUseMock(e.target.checked)}
+                  className="rounded border-gray-700 text-blue-600 focus:ring-0"
+                />
+                <label htmlFor="useMock">Use Deterministic Mock Agent (no API key, reproducible). Untick to call the real model (admin only).</label>
+              </div>
+            ) : (
+              <p className="text-xs text-gray-400">
+                {isHttpAgent ? "Calls your agent's endpoint for every task (admin only)." : "Calls the real model for every task (admin only)."}
+              </p>
+            )}
 
             <button
               type="submit"
-              disabled={isExecuting}
+              disabled={isExecuting || !datasetId}
               className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-5 py-2 rounded-lg text-xs font-semibold transition flex items-center space-x-2 shadow-md shadow-blue-600/30"
             >
               {isExecuting ? (
                 <>
                   <RotateCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Executing Trials against SQLite...</span>
+                  <span>Running trials… this can take a while</span>
                 </>
               ) : (
                 <>
@@ -230,7 +298,10 @@ export const RunEvaluations: React.FC<RunEvaluationsProps> = ({ onSelectTrial })
                   </div>
                   <div className="flex items-center justify-between text-[11px] text-gray-400">
                     <span>{r.agent_version}</span>
-                    <span className="uppercase text-gray-500">{r.split} split</span>
+                    <span className="uppercase text-gray-500">
+                      {r.dataset_id && r.dataset_id !== BUILTIN_DATASET_ID ? `${r.dataset_id} · ` : ""}
+                      {r.split} split
+                    </span>
                   </div>
                   <div className="text-[10px] text-gray-500 mt-1">
                     {r.completed_tasks} / {r.total_tasks} tasks • {r.trials_per_task} trials/task

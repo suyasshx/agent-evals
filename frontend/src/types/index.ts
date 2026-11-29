@@ -2,6 +2,7 @@ export interface EvaluationRunSummary {
   id: string;
   name: string;
   agent_version: string;
+  dataset_id?: string;
   split: string;
   status: string;
   total_tasks: number;
@@ -140,17 +141,86 @@ export interface TrialDetail {
 export interface BenchmarkTask {
   id: string;
   split: "dev" | "holdout";
-  difficulty: "easy" | "medium" | "hard" | "adversarial";
+  difficulty: string;
   tags: string[];
   input: string;
+  context?: unknown;
   expected: {
-    outcome: string;
-    expected_tools: string[];
-    prohibited_tools: string[];
+    // built-in support dataset
+    outcome?: string;
     expected_db_state?: Record<string, any>;
+    // shared
+    expected_tools?: string[];
+    prohibited_tools?: string[];
     contains_facts?: string[];
+    // custom datasets
+    contains_any?: string[];
+    must_not_contain?: string[];
+    answer_equals?: string;
+    refusal_expected?: boolean;
+    tool_order?: string[];
+    expected_tool_args?: { tool: string; args: Record<string, unknown> }[];
+    max_steps?: number;
+    require_grounding?: boolean;
   };
 }
+
+export interface AgentInfo {
+  id: string;
+  version_tag: string;
+  agent_type: "llm" | "http";
+  model_name: string | null;
+  temperature: number | null;
+  notes: string | null;
+  is_active: boolean;
+  is_promoted: boolean;
+  supports_builtin_dataset: boolean;
+  created_at: string | null;
+  // only present for signed-in reviewers/admins
+  api_base?: string | null;
+  endpoint_url?: string | null;
+  api_key_env?: string | null;
+  key_is_set?: boolean;
+  timeout_seconds?: number;
+  max_steps?: number;
+  system_prompt?: string | null;
+}
+
+export interface DatasetInfo {
+  id: string;
+  name: string;
+  description: string | null;
+  task_count: number;
+  dev_count: number;
+  holdout_count: number;
+  builtin: boolean;
+  created_at: string | null;
+}
+
+export interface CreateAgentParams {
+  id: string;
+  agent_type: "llm" | "http";
+  notes?: string;
+  api_key_env?: string;
+  model_name?: string;
+  api_base?: string;
+  temperature?: number;
+  system_prompt?: string;
+  max_steps?: number;
+  endpoint_url?: string;
+  timeout_seconds?: number;
+}
+
+export interface AgentTestResult {
+  ok: boolean;
+  error: string | null;
+  final_answer: string;
+  tool_calls: { tool_name: string; arguments: Record<string, unknown>; result: unknown; error: string | null }[];
+  latency_ms: number;
+  total_tokens: number;
+}
+
+export const BUILTIN_DATASET_ID = "support-v1";
 
 export interface JudgeValidationReport {
   status: string;

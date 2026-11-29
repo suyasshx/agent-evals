@@ -1,7 +1,7 @@
 .PHONY: setup seed test eval run-backend run-frontend
 
 setup:
-	python -m pip install -r backend/requirements.txt
+	python -m pip install -r backend/requirements-dev.txt
 	cd frontend && npm install
 
 seed:
@@ -15,7 +15,7 @@ eval:
 	python -m backend.app.db.seed_evals
 
 run-backend:
-	python -m uvicorn backend.app.main:app --host 0.0.0.0 --port 8000 --reload
+	python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 --reload
 
 run-frontend:
 	cd frontend && npm run dev

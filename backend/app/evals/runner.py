@@ -9,9 +9,11 @@ from typing import List, Dict, Any, Optional
 import numpy as np
 from sqlalchemy.orm import Session
 
-from ..db.database import SessionLocal
+from ..db.database import SessionLocal, sandbox_session
 from ..db.models import EvaluationRun, TrialResult, AgentVersion, Order, RefundRecord, Customer
 from ..agent.runner import AgentRunner
+from ..agent.http_agent import HttpAgentClient
+from ..graders.generic import evaluate_custom_trial
 from ..graders.composite import EvaluationAggregator
 from ..analytics.statistics import (
     compute_pass_at_k,
@@ -19,25 +21,9 @@ from ..analytics.statistics import (
     compute_bootstrap_confidence_interval
 )
 
-TASKS_PATH = Path(__file__).resolve().parent.parent.parent.parent / "evals" / "tasks.jsonl"
+# Kept for backward compatibility: older code imports load_tasks/TASKS_PATH from here.
+from .datasets import load_tasks, TASKS_PATH, BUILTIN_DATASET_ID, is_builtin  # noqa: E402,F401
 
-def load_tasks(split: Optional[str] = None) -> List[Dict[str, Any]]:
-    """Load tasks from JSONL dataset, filtering by split if provided."""
-    if not TASKS_PATH.exists():
-        raise FileNotFoundError(f"Tasks file not found at {TASKS_PATH}")
-    
-    tasks = []
-    with open(TASKS_PATH, "r", encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if not line:
-                continue
-            item = json.loads(line)
-            if split and split != "all":
-                if item.get("split") != split:
-                    continue
-            tasks.append(item)
-    return tasks
 
 class EvaluationEngine:
     def __init__(self, db: Session = None):
@@ -50,7 +36,8 @@ class EvaluationEngine:
         agent_version_id: str,
         split: str = "dev",
         trials_per_task: int = 4,
-        dataset_version: str = "v1.0"
+        dataset_version: str = "v1.0",
+        dataset_id: str = BUILTIN_DATASET_ID
     ) -> EvaluationRun:
         run_id = f"run-{uuid.uuid4().hex[:8]}"
         eval_run = EvaluationRun(
@@ -58,6 +45,7 @@ class EvaluationEngine:
             run_name=run_name,
             agent_version_id=agent_version_id,
             dataset_version=dataset_version,
+            dataset_id=dataset_id,
             split=split,
             total_tasks=0,
             completed_tasks=0,
@@ -87,18 +75,40 @@ class EvaluationEngine:
         eval_run.status = "RUNNING"
         self.db.commit()
 
-        tasks = load_tasks(split=eval_run.split)
+        dataset_id = eval_run.dataset_id or BUILTIN_DATASET_ID
+        builtin = is_builtin(dataset_id)
+        tasks = load_tasks(split=eval_run.split, dataset_id=dataset_id, db=self.db)
         if task_limit:
             tasks = tasks[:task_limit]
 
         eval_run.total_tasks = len(tasks)
         self.db.commit()
 
-        agent_runner = AgentRunner(
-            model_name=agent_version.model_name,
-            temperature=agent_version.temperature,
-            use_mock=use_mock
-        )
+        agent_type = agent_version.agent_type or "llm"
+        if agent_type == "http":
+            if builtin:
+                raise ValueError("HTTP agents can't run the built-in support dataset (it needs this app's own tools).")
+            http_client = HttpAgentClient(
+                endpoint_url=agent_version.endpoint_url,
+                api_key_env=agent_version.api_key_env,
+                timeout_seconds=agent_version.timeout_seconds or 60,
+            )
+            agent_runner = None
+        else:
+            if use_mock and not builtin:
+                raise ValueError("The mock agent only knows the built-in support dataset.")
+            http_client = None
+            api_key = None
+            if agent_version.api_key_env:
+                api_key = os.getenv(agent_version.api_key_env, "")
+            agent_runner = AgentRunner(
+                model_name=agent_version.model_name,
+                temperature=agent_version.temperature,
+                max_steps=agent_version.max_steps or 6,
+                api_key=api_key,
+                api_base=agent_version.api_base,
+                use_mock=use_mock
+            )
 
         # Execute trials
         all_trials_by_task: Dict[str, List[bool]] = {}
@@ -109,64 +119,74 @@ class EvaluationEngine:
             all_trials_by_task[task_id] = []
 
             for trial_idx in range(1, eval_run.trials_per_task + 1):
-                # Isolate DB state per trial by creating fresh transaction / isolated session
-                trial_db = SessionLocal()
-                try:
-                    # Capture pre-execution state
-                    initial_db = agent_runner._extract_relevant_db_state(trial_db, task["input"])
+                if builtin:
+                    # Every trial runs in a sandbox that is rolled back afterwards, so each one
+                    # starts from the same database state (the support tools commit their writes).
+                    with sandbox_session() as trial_db:
+                        initial_db = agent_runner._extract_relevant_db_state(trial_db, task["input"])
+                        trajectory = agent_runner.run(
+                            db=trial_db,
+                            task_id=task_id,
+                            user_input=task["input"],
+                            system_prompt=agent_version.prompt_template,
+                            agent_version=agent_version.version_tag
+                        )
+                        final_db = agent_runner._extract_relevant_db_state(trial_db, task["input"])
+                        eval_res = self.aggregator.evaluate_trial(
+                            db=trial_db,
+                            task=task,
+                            trajectory=trajectory,
+                            initial_db=initial_db,
+                            final_db=final_db
+                        )
+                else:
+                    final_db = {}
+                    if http_client is not None:
+                        trajectory = http_client.run(
+                            task_id=task_id,
+                            user_input=task["input"],
+                            context=task.get("context"),
+                            agent_version=agent_version.version_tag,
+                            metadata={"dataset_id": dataset_id, "trial": trial_idx, "run_id": run_id},
+                        )
+                    else:
+                        trajectory = agent_runner.run_without_tools(
+                            task_id=task_id,
+                            user_input=task["input"],
+                            system_prompt=agent_version.prompt_template,
+                            context=task.get("context"),
+                            agent_version=agent_version.version_tag,
+                        )
+                    eval_res = evaluate_custom_trial(task, trajectory, judge=self.aggregator.judge)
 
-                    # Run agent
-                    trajectory = agent_runner.run(
-                        db=trial_db,
-                        task_id=task_id,
-                        user_input=task["input"],
-                        system_prompt=agent_version.prompt_template,
-                        agent_version=agent_version.version_tag
-                    )
-
-                    # Capture post-execution state
-                    final_db = agent_runner._extract_relevant_db_state(trial_db, task["input"])
-
-                    # Run layered graders
-                    eval_res = self.aggregator.evaluate_trial(
-                        db=trial_db,
-                        task=task,
-                        trajectory=trajectory,
-                        initial_db=initial_db,
-                        final_db=final_db
-                    )
-
-                    # Persist Trial Result
-                    trial_id = f"trial-{run_id}-{task_id}-{trial_idx}"
-                    trial_obj = TrialResult(
-                        id=trial_id,
-                        run_id=run_id,
-                        task_id=task_id,
-                        task_split=task.get("split", "dev"),
-                        trial_index=trial_idx,
-                        success=eval_res["is_success"],
-                        latency_ms=trajectory.latency_ms,
-                        total_tokens=trajectory.total_tokens,
-                        estimated_cost=trajectory.estimated_cost,
-                        trajectory=[s.model_dump() for s in trajectory.steps],
-                        final_answer=trajectory.final_answer,
-                        actual_db_state=final_db,
-                        grader_results=eval_res,
-                        claims_analysis=eval_res["hallucination_analysis"],
-                        failure_category=eval_res["failure_category"],
-                        is_reviewed=False
-                    )
-                    self.db.add(trial_obj)
-                    trial_records.append(trial_obj)
-                    all_trials_by_task[task_id].append(eval_res["is_success"])
-
-                finally:
-                    # Rollback and close to ensure zero contamination between trials
-                    trial_db.rollback()
-                    trial_db.close()
+                trial_id = f"trial-{run_id}-{task_id}-{trial_idx}"
+                trial_obj = TrialResult(
+                    id=trial_id,
+                    run_id=run_id,
+                    task_id=task_id,
+                    task_split=task.get("split", "dev"),
+                    trial_index=trial_idx,
+                    success=eval_res["is_success"],
+                    latency_ms=trajectory.latency_ms,
+                    total_tokens=trajectory.total_tokens,
+                    estimated_cost=trajectory.estimated_cost,
+                    trajectory=[s.model_dump() for s in trajectory.steps],
+                    final_answer=trajectory.final_answer,
+                    actual_db_state=final_db,
+                    grader_results=eval_res,
+                    claims_analysis=eval_res["hallucination_analysis"],
+                    failure_category=eval_res["failure_category"],
+                    is_reviewed=False
+                )
+                self.db.add(trial_obj)
+                trial_records.append(trial_obj)
+                all_trials_by_task[task_id].append(eval_res["is_success"])
 
             eval_run.completed_tasks += 1
             self.db.commit()
+
+        if http_client is not None:
+            http_client.close()
 
         # Compute summary stats
         eval_run.summary_stats = self._compute_summary_stats(trial_records, all_trials_by_task, tasks)

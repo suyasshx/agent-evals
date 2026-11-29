@@ -10,7 +10,7 @@ import {
   ShieldCheck
 } from "lucide-react";
 import { api } from "../api/client";
-import { VersionComparisonReport } from "../types";
+import { VersionComparisonReport, AgentInfo, DatasetInfo, BUILTIN_DATASET_ID } from "../types";
 
 export const VersionComparison: React.FC = () => {
   const [data, setData] = useState<VersionComparisonReport | null>(null);
@@ -20,12 +20,35 @@ export const VersionComparison: React.FC = () => {
   const [v1, setV1] = useState("v1.0.0-baseline");
   const [v2, setV2] = useState("v1.1.0-candidate");
   const [split, setSplit] = useState("dev");
+  const [datasetId, setDatasetId] = useState(BUILTIN_DATASET_ID);
+  const [agents, setAgents] = useState<AgentInfo[]>([]);
+  const [datasets, setDatasets] = useState<DatasetInfo[]>([]);
+
+  useEffect(() => {
+    Promise.all([api.listAgents(), api.listDatasets()])
+      .then(([a, d]) => {
+        setAgents(a);
+        setDatasets(d);
+      })
+      .catch((err) => console.error(err));
+  }, []);
+
+  const agentOptions = (current: string) => (
+    <>
+      {!agents.some((a) => a.id === current) && <option value={current}>{current}</option>}
+      {agents.map((a) => (
+        <option key={a.id} value={a.id}>
+          {a.id}
+        </option>
+      ))}
+    </>
+  );
 
   const loadComparison = async () => {
     try {
       setLoading(true);
       setError(null);
-      const res = await api.compareVersions(v1, v2, split);
+      const res = await api.compareVersions(v1, v2, split, datasetId);
       setData(res);
     } catch (err: any) {
       setError(err.message || "Failed to compare versions.");
@@ -36,7 +59,7 @@ export const VersionComparison: React.FC = () => {
 
   useEffect(() => {
     loadComparison();
-  }, [v1, v2, split]);
+  }, [v1, v2, split, datasetId]);
 
   const devComp = data?.dev_comparison;
 
@@ -60,8 +83,7 @@ export const VersionComparison: React.FC = () => {
               onChange={(e) => setV1(e.target.value)}
               className="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-gray-200"
             >
-              <option value="v1.0.0-baseline">v1.0.0-baseline</option>
-              <option value="v1.1.0-candidate">v1.1.0-candidate</option>
+              {agentOptions(v1)}
             </select>
           </div>
 
@@ -74,8 +96,22 @@ export const VersionComparison: React.FC = () => {
               onChange={(e) => setV2(e.target.value)}
               className="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-gray-200"
             >
-              <option value="v1.1.0-candidate">v1.1.0-candidate</option>
-              <option value="v1.0.0-baseline">v1.0.0-baseline</option>
+              {agentOptions(v2)}
+            </select>
+          </div>
+
+          <div>
+            <span className="text-gray-500 block text-[10px]">Dataset</span>
+            <select
+              value={datasetId}
+              onChange={(e) => setDatasetId(e.target.value)}
+              className="bg-gray-950 border border-gray-700 rounded px-2 py-1 text-gray-200"
+            >
+              {datasets.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
             </select>
           </div>
         </div>

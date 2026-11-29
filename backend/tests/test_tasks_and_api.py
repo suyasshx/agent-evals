@@ -5,7 +5,19 @@ from backend.app.evals.runner import load_tasks
 
 @pytest.fixture
 def client():
+    from backend.app.db.seed import seed_data
+    seed_data()
     return TestClient(app)
+
+def _reviewer_headers():
+    from backend.app.db.database import SessionLocal
+    from backend.app.auth.security import User, create_access_token
+    db = SessionLocal()
+    try:
+        u = db.query(User).filter(User.username == "reviewer").first()
+        return {"Authorization": f"Bearer {create_access_token(user_id=u.id, username=u.username, role=u.role, password_hash=u.password_hash)}"}
+    finally:
+        db.close()
 
 def test_dataset_contains_at_least_50_tasks():
     tasks = load_tasks()
@@ -50,7 +62,7 @@ def test_tasks_endpoint_filtering(client):
 
 def test_simulation_trace_endpoint(client):
     # Run a test simulation
-    sim_resp = client.post("/api/simulation/run", json={"persona_index": 0, "degrade_mode": False})
+    sim_resp = client.post("/api/simulation/run", json={"persona_index": 0, "degrade_mode": False}, headers=_reviewer_headers())
     assert sim_resp.status_code == 200
     assert "trace_id" in sim_resp.json()
 

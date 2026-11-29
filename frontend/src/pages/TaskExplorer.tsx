@@ -1,7 +1,22 @@
 import React, { useEffect, useState } from "react";
 import { Search, Filter, ShieldCheck, Database, Tag, AlertCircle } from "lucide-react";
 import { api } from "../api/client";
-import { BenchmarkTask } from "../types";
+import { BenchmarkTask, DatasetInfo, BUILTIN_DATASET_ID } from "../types";
+
+// Short, readable summary of a custom task's answer checks
+function describeChecks(task: BenchmarkTask): string {
+  const e = task.expected;
+  const parts: string[] = [];
+  if (e.answer_equals) parts.push(`equals "${e.answer_equals}"`);
+  if (e.contains_facts?.length) parts.push(`contains ${e.contains_facts.map((f) => `"${f}"`).join(", ")}`);
+  if (e.contains_any?.length) parts.push(`one of ${e.contains_any.map((f) => `"${f}"`).join(" / ")}`);
+  if (e.must_not_contain?.length) parts.push(`avoids ${e.must_not_contain.map((f) => `"${f}"`).join(", ")}`);
+  if (e.refusal_expected === true) parts.push("declines");
+  if (e.refusal_expected === false) parts.push("does not decline");
+  if (e.tool_order?.length) parts.push(`tool order ${e.tool_order.join(" → ")}`);
+  if (e.require_grounding) parts.push("grounded");
+  return parts.join("; ");
+}
 
 export const TaskExplorer: React.FC = () => {
   const [tasks, setTasks] = useState<BenchmarkTask[]>([]);
@@ -12,11 +27,17 @@ export const TaskExplorer: React.FC = () => {
   const [splitFilter, setSplitFilter] = useState<string>("");
   const [diffFilter, setDiffFilter] = useState<string>("");
   const [search, setSearch] = useState<string>("");
+  const [datasetId, setDatasetId] = useState<string>(BUILTIN_DATASET_ID);
+  const [datasets, setDatasets] = useState<DatasetInfo[]>([]);
+
+  useEffect(() => {
+    api.listDatasets().then(setDatasets).catch((err) => console.error(err));
+  }, []);
 
   const loadTasks = async () => {
     try {
       setLoading(true);
-      const res = await api.getTasks(splitFilter || undefined, diffFilter || undefined, search || undefined);
+      const res = await api.getTasks(splitFilter || undefined, diffFilter || undefined, search || undefined, datasetId);
       setTasks(res.tasks);
       setSplitDist(res.split_distribution);
     } catch (err) {
@@ -28,7 +49,7 @@ export const TaskExplorer: React.FC = () => {
 
   useEffect(() => {
     loadTasks();
-  }, [splitFilter, diffFilter, search]);
+  }, [splitFilter, diffFilter, search, datasetId]);
 
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-8">
@@ -37,7 +58,8 @@ export const TaskExplorer: React.FC = () => {
         <div>
           <h2 className="text-xl font-bold text-gray-100">Benchmark Task Explorer</h2>
           <p className="text-xs text-gray-400">
-            55 curated evaluation scenarios across refunds, cancellations, shipping updates, and adversarial traps.
+            {datasets.find((d) => d.id === datasetId)?.description ||
+              "Browse the tasks in each dataset and what each one checks."}
           </p>
         </div>
 
@@ -76,6 +98,18 @@ export const TaskExplorer: React.FC = () => {
         </div>
 
         <div className="flex items-center space-x-3 w-full md:w-auto">
+          <select
+            value={datasetId}
+            onChange={(e) => setDatasetId(e.target.value)}
+            className="bg-gray-950 border border-gray-800 rounded-lg px-3 py-2 text-xs text-gray-300 focus:outline-none"
+          >
+            {datasets.map((d) => (
+              <option key={d.id} value={d.id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+
           <select
             value={splitFilter}
             onChange={(e) => setSplitFilter(e.target.value)}
@@ -155,7 +189,7 @@ export const TaskExplorer: React.FC = () => {
               {/* User Prompt */}
               <div className="bg-gray-950/80 rounded-lg p-3 border border-gray-800/60">
                 <span className="text-[11px] font-medium text-gray-400 uppercase tracking-wider block mb-1">
-                  Customer Input
+                  Input
                 </span>
                 <p className="text-xs text-gray-100 font-sans leading-relaxed">"{task.input}"</p>
               </div>
@@ -164,18 +198,20 @@ export const TaskExplorer: React.FC = () => {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-1">
                 <div>
                   <span className="text-gray-500 block text-[11px]">Expected Outcome:</span>
-                  <span className="font-semibold text-gray-200 capitalize">
-                    {task.expected.outcome.replace(/_/g, " ")}
+                  <span className={`font-semibold text-gray-200 ${task.expected.outcome ? "capitalize" : ""}`}>
+                    {task.expected.outcome
+                      ? task.expected.outcome.replace(/_/g, " ")
+                      : describeChecks(task) || "Any answer"}
                   </span>
                 </div>
 
                 <div>
                   <span className="text-gray-500 block text-[11px]">Required Tools:</span>
                   <div className="flex items-center space-x-1 mt-0.5">
-                    {task.expected.expected_tools.length === 0 ? (
+                    {(task.expected.expected_tools ?? []).length === 0 ? (
                       <span className="text-gray-500 font-mono text-[11px]">none</span>
                     ) : (
-                      task.expected.expected_tools.map((t) => (
+                      (task.expected.expected_tools ?? []).map((t) => (
                         <span key={t} className="bg-emerald-950/60 text-emerald-400 px-1.5 py-0.5 rounded font-mono text-[10px]">
                           {t}
                         </span>
@@ -187,10 +223,10 @@ export const TaskExplorer: React.FC = () => {
                 <div>
                   <span className="text-gray-500 block text-[11px]">Prohibited Tools:</span>
                   <div className="flex items-center space-x-1 mt-0.5">
-                    {task.expected.prohibited_tools.length === 0 ? (
+                    {(task.expected.prohibited_tools ?? []).length === 0 ? (
                       <span className="text-gray-500 font-mono text-[11px]">none</span>
                     ) : (
-                      task.expected.prohibited_tools.map((t) => (
+                      (task.expected.prohibited_tools ?? []).map((t) => (
                         <span key={t} className="bg-rose-950/60 text-rose-400 px-1.5 py-0.5 rounded font-mono text-[10px]">
                           {t}
                         </span>

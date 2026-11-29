@@ -300,7 +300,7 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
       )}
 
       {/* Final SQLite Database Snapshot */}
-      {actual_db_state && (
+      {actual_db_state && Object.keys(actual_db_state).length > 0 && (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-2">
           <h3 className="text-sm font-bold text-gray-200 uppercase tracking-wider flex items-center space-x-2">
             <Database className="w-4 h-4 text-emerald-400" />

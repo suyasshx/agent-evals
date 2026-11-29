@@ -1,15 +1,75 @@
+import os
+import logging
+import secrets
 from datetime import datetime, timezone, timedelta
 from typing import List
 from sqlalchemy.orm import Session
-from .database import engine, Base, SessionLocal
+from .database import engine, Base, SessionLocal, restrict_db_file_permissions, add_missing_columns
 from .models import Customer, Order, OrderItem, RefundRecord, AgentVersion
-from ..auth.security import User, hash_password
+from ..auth.security import User, hash_password, verify_password, is_legacy_hash
+
+logger = logging.getLogger("agent_evals.seed")
 
 # Fixed reference timestamp for evaluation consistency
 REFERENCE_NOW = datetime(2026, 3, 1, 12, 0, 0, tzinfo=timezone.utc)
 
+# Built-in accounts: (username, role, env var holding its password)
+BUILTIN_ACCOUNTS = [
+    ("admin", "admin", "ADMIN_PASSWORD"),
+    ("reviewer", "reviewer", "REVIEWER_PASSWORD"),
+    ("demo_user", "viewer", "DEMO_USER_PASSWORD"),
+]
+
+# Passwords older versions of this project hard-coded. Any account still using one is rotated.
+_LEGACY_PASSWORDS = {"AdminPass123!Secure", "ReviewerPass123!", "DemoUser123!"}
+
+
+def sync_builtin_accounts(db: Session) -> None:
+    """Create or update the built-in accounts.
+
+    - If the env var is set, the account's password is set to it (so the env var always wins).
+    - If it is not set, a new account gets a random password, logged once.
+    - An existing account still on a legacy hard-coded password is rotated to a random one.
+    """
+    changed = False
+    for username, role, env_var in BUILTIN_ACCOUNTS:
+        env_password = os.getenv(env_var, "").strip()
+        if env_password and len(env_password) < 12:
+            raise RuntimeError(f"{env_var} must be at least 12 characters long.")
+
+        user = db.query(User).filter(User.username == username).first()
+        if user is None:
+            user = User(username=username, role=role, is_active=True)
+            db.add(user)
+            new_password = env_password
+        elif env_password:
+            new_password = None if verify_password(env_password, user.password_hash, user.salt) else env_password
+        elif is_legacy_hash(user.password_hash) and any(
+            verify_password(p, user.password_hash, user.salt) for p in _LEGACY_PASSWORDS
+        ):
+            new_password = ""  # rotate below
+        else:
+            continue
+
+        if new_password is None:
+            continue
+        if not new_password:
+            new_password = secrets.token_urlsafe(18)
+            logger.warning(
+                "%s is not set; generated a password for '%s': %s  (set %s to choose your own)",
+                env_var, username, new_password, env_var,
+            )
+        user.password_hash, user.salt = hash_password(new_password)
+        changed = True
+
+    if changed:
+        db.commit()
+
+
 def init_db():
     Base.metadata.create_all(bind=engine)
+    add_missing_columns()
+    restrict_db_file_permissions()
 
 def seed_data(db: Session = None):
     init_db()
@@ -19,20 +79,7 @@ def seed_data(db: Session = None):
         close_after = True
 
     try:
-        # Seed Authenticated Users with PBKDF2 hashed passwords if not existing
-        if db.query(User).count() == 0:
-            admin_pwd, admin_salt = hash_password("AdminPass123!Secure")
-            reviewer_pwd, reviewer_salt = hash_password("ReviewerPass123!")
-            viewer_pwd, viewer_salt = hash_password("DemoUser123!")
-
-            users = [
-                User(username="admin", password_hash=admin_pwd, salt=admin_salt, role="admin", is_active=True),
-                User(username="reviewer", password_hash=reviewer_pwd, salt=reviewer_salt, role="reviewer", is_active=True),
-                User(username="demo_user", password_hash=viewer_pwd, salt=viewer_salt, role="viewer", is_active=True),
-            ]
-            for u in users:
-                db.merge(u)
-            db.commit()
+        sync_builtin_accounts(db)
 
         # Check if domain data already seeded
         if db.query(Customer).count() > 0:

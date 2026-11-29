@@ -24,10 +24,18 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
         now = time.time()
         window_start = now - 60.0
 
-        # Login endpoint has a stricter rate limit to prevent brute force
-        limit = 15 if request.url.path == "/api/auth/login" else self.max_requests_per_minute
+        # Login endpoint has a stricter limit to slow brute force. It gets its own bucket so
+        # normal browsing doesn't use up a visitor's login attempts.
+        is_login = request.url.path == "/api/auth/login"
+        limit = 15 if is_login else self.max_requests_per_minute
+        bucket = f"{client_ip}:login" if is_login else client_ip
 
-        history = self.history_store.get(client_ip, [])
+        # Drop idle clients now and then so the in-memory store can't grow without bound
+        if len(self.history_store) > 10000:
+            for key in [k for k, v in self.history_store.items() if not v or v[-1] <= window_start]:
+                del self.history_store[key]
+
+        history = self.history_store.get(bucket, [])
         # Filter timestamps within the 60 second window
         recent_requests = [ts for ts in history if ts > window_start]
 
@@ -46,7 +54,7 @@ class RateLimiterMiddleware(BaseHTTPMiddleware):
             )
 
         recent_requests.append(now)
-        self.history_store[client_ip] = recent_requests
+        self.history_store[bucket] = recent_requests
 
         response = await call_next(request)
         remaining = max(0, limit - len(recent_requests))
