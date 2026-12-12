@@ -42,7 +42,7 @@ export const PeoplePanel: React.FC = () => {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="text-sm font-bold text-gray-100 flex items-center gap-2">
-            <Users className="w-4 h-4 text-blue-400" />
+            <Users className="w-4 h-4 text-gray-500" />
             People & access
           </h3>
           <p className="text-xs text-gray-400 mt-1">
@@ -66,10 +66,10 @@ export const PeoplePanel: React.FC = () => {
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="font-mono text-[13px] text-gray-100 truncate">{u.username}</span>
-                      {isMe && <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-200">you</span>}
-                      {!u.is_active && <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300">off</span>}
+                      {isMe && <span className="text-xs text-gray-500">you</span>}
+                      {!u.is_active && <span className="text-xs text-rose-400">off</span>}
                     </div>
-                    <div className="text-[10px] text-gray-500">joined {timeAgo(u.created_at) || "—"}</div>
+                    <div className="text-[11px] text-gray-500">joined {timeAgo(u.created_at) || "—"}</div>
                   </div>
                   <div className="flex items-center gap-1 p-1 rounded-lg bg-gray-950 border border-white/[0.06]">
                     {ROLES.map((r) => (
@@ -78,8 +78,8 @@ export const PeoplePanel: React.FC = () => {
                         title={r.hint}
                         disabled={savingId === u.id || (isMe && r.value !== "admin")}
                         onClick={() => u.role !== r.value && update(u, { role: r.value })}
-                        className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition disabled:cursor-not-allowed ${
-                          u.role === r.value ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white disabled:opacity-30"
+                        className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors disabled:cursor-not-allowed ${
+                          u.role === r.value ? "bg-gray-700 text-gray-100" : "text-gray-400 hover:text-gray-100 disabled:opacity-30"
                         }`}
                       >
                         {r.label}
@@ -89,7 +89,7 @@ export const PeoplePanel: React.FC = () => {
                   <button
                     disabled={isMe || savingId === u.id}
                     onClick={() => update(u, { is_active: !u.is_active })}
-                    className="text-[11px] px-2.5 py-1 rounded-md border border-white/[0.08] text-gray-300 hover:text-white disabled:opacity-30 disabled:cursor-not-allowed"
+                    className="text-[11px] px-2.5 py-1 rounded-md border border-white/[0.08] text-gray-300 hover:text-gray-100 disabled:opacity-30 disabled:cursor-not-allowed"
                     title={isMe ? "You can't turn off your own account" : u.is_active ? "Block this account from signing in" : "Allow this account again"}
                   >
                     {u.is_active ? "Turn off" : "Turn on"}
@@ -98,7 +98,7 @@ export const PeoplePanel: React.FC = () => {
               );
             })}
           </div>
-          <p className="text-[10px] text-gray-600 flex items-center gap-1">
+          <p className="text-[11px] text-gray-600 flex items-center gap-1">
             <ShieldCheck className="w-3 h-3" /> Changes apply immediately. Turning an account off signs it out everywhere.
           </p>
         </>

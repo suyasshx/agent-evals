@@ -12,7 +12,7 @@ const ROLE_HINT: Record<string, string> = {
 };
 
 const inputCls =
-  "w-full bg-gray-950 border border-white/10 rounded-lg px-3 py-2 text-gray-100 text-xs focus:outline-none focus:border-blue-400";
+  "w-full bg-gray-950 border border-white/10 rounded-lg px-3 py-2 text-gray-100 text-xs focus:outline-none focus:border-blue-500";
 
 // Sign-in / sign-up popover for the top bar. Reading the dashboard needs no account.
 export const AuthControl: React.FC = () => {
@@ -85,7 +85,7 @@ export const AuthControl: React.FC = () => {
         await auth.login(username.trim(), password);
       } else {
         await auth.signup(username.trim(), password);
-        setWelcome(`Welcome, ${username.trim()}! Your account is ready.`);
+        setWelcome(`Account created for ${username.trim()}`);
       }
       setPassword("");
       setConfirm("");
@@ -103,11 +103,11 @@ export const AuthControl: React.FC = () => {
         <span className="hidden sm:flex items-center gap-1.5 text-gray-300" title={ROLE_HINT[session.role]}>
           <UserCircle2 className="w-4 h-4 text-gray-400" />
           <strong className="text-gray-100 font-medium">{session.username}</strong>
-          <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-white/[0.06] text-gray-400">{session.role}</span>
+          <span className="text-xs text-gray-500">{session.role}</span>
         </span>
         <button
           onClick={auth.logout}
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] text-gray-300 hover:text-white transition"
+          className="flex items-center gap-1.5 h-8 px-3 rounded-lg border border-white/[0.08] bg-gray-900 text-gray-300 hover:text-gray-100 hover:bg-gray-800 transition-colors"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span>Sign out</span>
@@ -129,7 +129,7 @@ export const AuthControl: React.FC = () => {
           if (!open) switchMode("signin"); // always open on "Sign in"
           setOpen((v) => !v);
         }}
-        className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg font-medium"
+        className="flex items-center gap-1.5 bg-blue-600 h-8 px-3 rounded-lg font-medium transition-colors"
       >
         <LogIn className="w-3.5 h-3.5" />
         <span>Sign in</span>
@@ -143,8 +143,8 @@ export const AuthControl: React.FC = () => {
                   key={m}
                   type="button"
                   onClick={() => switchMode(m)}
-                  className={`py-1.5 rounded-md text-xs font-medium transition ${
-                    mode === m ? "bg-blue-600 text-white" : "text-gray-400 hover:text-white"
+                  className={`py-1.5 rounded-md text-xs font-medium transition-colors ${
+                    mode === m ? "bg-gray-700 text-gray-100" : "text-gray-400 hover:text-gray-100"
                   }`}
                 >
                   {m === "signin" ? "Sign in" : "Create account"}
@@ -202,13 +202,13 @@ export const AuthControl: React.FC = () => {
             <button
               type="submit"
               disabled={!canSubmit}
-              className="w-full flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-white rounded-lg py-2 text-xs font-semibold"
+              className="w-full flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-500 disabled:opacity-40 text-gray-100 rounded-lg py-2 text-xs font-semibold"
             >
               {mode === "signin" ? <LogIn className="w-3.5 h-3.5" /> : <UserPlus className="w-3.5 h-3.5" />}
               {busy ? (mode === "signin" ? "Signing in…" : "Creating…") : mode === "signin" ? "Sign in" : "Create account"}
             </button>
             {!allowSignup && (
-              <p className="text-[10px] text-gray-500 text-center">Need an account? Ask an admin.</p>
+              <p className="text-[11px] text-gray-500 text-center">Need an account? Ask an admin.</p>
             )}
           </form>
         </div>

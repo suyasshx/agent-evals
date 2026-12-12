@@ -102,7 +102,7 @@ const AgentsSection: React.FC<{ agents: AgentInfo[]; isAdmin: boolean; signedIn:
         {isAdmin ? (
           <button
             onClick={() => setShowForm((v) => !v)}
-            className="flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded-lg text-xs font-medium"
+            className="flex items-center space-x-1.5 bg-blue-600 hover:bg-blue-500 text-gray-100 px-3 py-1.5 rounded-lg text-xs font-medium"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>{showForm ? "Close" : "Add agent"}</span>
@@ -135,7 +135,7 @@ const AgentsSection: React.FC<{ agents: AgentInfo[]; isAdmin: boolean; signedIn:
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-mono font-bold text-xs text-gray-100">{a.id}</span>
                 <span
-                  className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded ${
+                  className={`text-[11px] font-semibold px-2 py-0.5 rounded ${
                     a.agent_type === "http" ? "bg-purple-950/60 text-purple-300" : "bg-blue-950/60 text-blue-300"
                   }`}
                 >
@@ -272,7 +272,7 @@ const AgentForm: React.FC<{ onCreated: () => void }> = ({ onCreated }) => {
             key={t}
             onClick={() => setType(t)}
             className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${
-              type === t ? "bg-blue-600 border-blue-500 text-white" : "bg-gray-900 border-gray-700 text-gray-300"
+              type === t ? "bg-blue-600 border-blue-500 text-gray-100" : "bg-gray-900 border-gray-700 text-gray-300"
             }`}
           >
             {t === "http" ? "My own agent (HTTP endpoint)" : "A model (OpenAI-compatible API)"}
@@ -300,7 +300,7 @@ const AgentForm: React.FC<{ onCreated: () => void }> = ({ onCreated }) => {
             maxLength={64}
             className={inputCls}
           />
-          <p className="text-[10px] text-gray-500 mt-1">
+          <p className="text-[11px] text-gray-500 mt-1">
             Name of a server environment variable ending in _API_KEY or _TOKEN. The key itself never goes in this form.
           </p>
         </div>
@@ -366,7 +366,7 @@ const AgentForm: React.FC<{ onCreated: () => void }> = ({ onCreated }) => {
       )}
 
       {error && <p className="text-xs text-rose-300">{error}</p>}
-      <button type="submit" disabled={busy} className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-semibold">
+      <button type="submit" disabled={busy} className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-gray-100 px-4 py-2 rounded-lg text-xs font-semibold">
         {busy ? "Saving…" : "Save agent"}
       </button>
     </form>
@@ -403,7 +403,7 @@ const DatasetsSection: React.FC<{ datasets: DatasetInfo[]; isAdmin: boolean; can
         {canUpload ? (
           <button
             onClick={() => setShowForm((v) => !v)}
-            className="flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-white px-3 py-1.5 rounded-lg text-xs font-medium"
+            className="flex items-center space-x-1.5 bg-emerald-600 hover:bg-emerald-500 text-gray-100 px-3 py-1.5 rounded-lg text-xs font-medium"
           >
             <Upload className="w-3.5 h-3.5" />
             <span>{showForm ? "Close" : "Upload dataset"}</span>
@@ -428,7 +428,7 @@ const DatasetsSection: React.FC<{ datasets: DatasetInfo[]; isAdmin: boolean; can
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-xs text-gray-100">{d.name}</span>
-                {d.builtin && <span className="text-[10px] uppercase bg-gray-800 text-gray-400 px-1.5 py-0.5 rounded">built-in</span>}
+                {d.builtin && <span className="text-[11px] bg-gray-800 text-gray-400 px-1.5 py-0.5 rounded">built-in</span>}
               </div>
               {isAdmin && !d.builtin && (
                 <button onClick={() => remove(d.id)} className="text-gray-500 hover:text-rose-400" title="Only datasets without runs can be deleted">
@@ -512,7 +512,7 @@ const DatasetForm: React.FC<{ onCreated: () => void }> = ({ onCreated }) => {
         <pre className="bg-gray-900 rounded p-2 overflow-x-auto text-gray-300 mt-2">{EXAMPLE_TASK}</pre>
       </details>
       {error && <p className="text-xs text-rose-300">{error}</p>}
-      <button type="submit" disabled={busy} className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-semibold">
+      <button type="submit" disabled={busy} className="bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-gray-100 px-4 py-2 rounded-lg text-xs font-semibold">
         {busy ? "Uploading…" : "Upload dataset"}
       </button>
     </form>

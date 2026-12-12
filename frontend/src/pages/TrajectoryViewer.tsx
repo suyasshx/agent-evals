@@ -40,14 +40,11 @@ const Pill: React.FC<{ ok: boolean; okText?: string; badText?: string; warn?: bo
   warn
 }) => (
   <span
-    className={`text-[10px] font-mono font-semibold uppercase px-2 py-0.5 rounded-full border ${
-      ok
-        ? "text-emerald-300 bg-emerald-400/10 border-emerald-400/25"
-        : warn
-        ? "text-amber-300 bg-amber-400/10 border-amber-400/25"
-        : "text-rose-300 bg-rose-500/10 border-rose-500/25"
+    className={`inline-flex items-center gap-1.5 text-xs font-mono ${
+      ok ? "text-emerald-400" : warn ? "text-amber-400" : "text-rose-400"
     }`}
   >
+    <span className={`w-1.5 h-1.5 rounded-full ${ok ? "bg-emerald-400" : warn ? "bg-amber-400" : "bg-rose-400"}`} />
     {ok ? okText : badText}
   </span>
 );
@@ -63,7 +60,7 @@ const CopyButton: React.FC<{ text: string }> = ({ text }) => {
           window.setTimeout(() => setDone(false), 1200);
         });
       }}
-      className="text-gray-500 hover:text-white p-1 rounded"
+      className="text-gray-500 hover:text-gray-100 p-1 rounded transition-colors"
       title="Copy"
       aria-label="Copy JSON"
     >
@@ -81,7 +78,7 @@ const JsonBlock: React.FC<{ label: string; value: unknown; tone?: "neutral" | "g
         <span className="eyebrow">{label}</span>
         <CopyButton text={text} />
       </div>
-      <pre className={`text-[11px] leading-relaxed ${color} bg-black/30 border border-white/[0.05] rounded-lg p-3 overflow-x-auto max-h-72`}>
+      <pre className={`text-[11px] leading-relaxed ${color} bg-gray-950 border border-white/[0.05] rounded-lg p-3 overflow-x-auto max-h-72`}>
         {text}
       </pre>
     </div>
@@ -109,17 +106,17 @@ const ToolCallCard: React.FC<{ tc: ToolCall; defaultOpen: boolean }> = ({ tc, de
   const status = toolStatus(tc);
   return (
     <div
-      className={`rounded-xl border transition ${
-        status === "error" ? "border-rose-500/30 bg-rose-500/[0.04]" : "border-white/[0.07] bg-black/20"
+      className={`rounded-xl border transition-colors ${
+        status === "error" ? "border-rose-500/30 bg-rose-500/[0.04]" : "border-white/[0.06] bg-gray-950/60"
       }`}
     >
       <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center gap-3 px-3.5 py-2.5 text-left">
-        <Wrench className={`w-4 h-4 shrink-0 ${status === "error" ? "text-rose-300" : "text-indigo-300"}`} />
-        <span className="font-mono text-[13px] text-white shrink-0">{tc.tool_name}</span>
+        <Wrench className={`w-4 h-4 shrink-0 ${status === "error" ? "text-rose-400" : "text-gray-500"}`} />
+        <span className="font-mono text-[13px] text-gray-100 shrink-0">{tc.tool_name}</span>
         <span className="font-mono text-[11px] text-gray-500 truncate flex-1">({argsPreview(tc.arguments)})</span>
         {status === "ok" && <Pill ok okText="ok" />}
         {status === "error" && <Pill ok={false} badText="error" />}
-        <ChevronDown className={`w-4 h-4 text-gray-500 shrink-0 transition ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`w-4 h-4 text-gray-500 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
       {open && (
         <div className="px-3.5 pb-3.5 grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -144,7 +141,7 @@ const Bubble: React.FC<{ who: "user" | "agent"; label: string; children: React.R
   <div className="flex gap-3">
     <div
       className={`w-8 h-8 shrink-0 rounded-full grid place-items-center ${
-        who === "user" ? "bg-white/[0.06] text-gray-300" : "bg-blue-600/25 text-blue-200"
+        who === "user" ? "bg-gray-800 text-gray-400" : "bg-gray-800 text-gray-100"
       }`}
     >
       {who === "user" ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
@@ -159,7 +156,7 @@ const Bubble: React.FC<{ who: "user" | "agent"; label: string; children: React.R
             ? "bg-rose-500/[0.07] border border-rose-500/25 text-gray-50"
             : highlight === "pass"
             ? "bg-emerald-400/[0.06] border border-emerald-400/25 text-gray-50"
-            : "bg-blue-600/10 border border-blue-400/20 text-gray-50"
+            : "bg-gray-800 border border-white/[0.06] text-gray-50"
         }`}
       >
         {children}
@@ -182,10 +179,10 @@ const CheckSection: React.FC<{
   return (
     <div className="border-b border-white/[0.05] last:border-0">
       <button onClick={() => setOpen((v) => !v)} className="w-full flex items-center gap-2.5 py-3 text-left">
-        <span className={ok ? "text-emerald-400" : warn ? "text-amber-400" : "text-rose-400"}>{icon}</span>
+        <span className="text-gray-500">{icon}</span>
         <span className="text-[13px] font-medium text-gray-100 flex-1">{title}</span>
         <Pill ok={ok} warn={warn} okText={okText} badText={badText} />
-        <ChevronDown className={`w-3.5 h-3.5 text-gray-500 transition ${open ? "rotate-180" : ""}`} />
+        <ChevronDown className={`w-3.5 h-3.5 text-gray-500 transition-colors ${open ? "rotate-180" : ""}`} />
       </button>
       {open && children && <div className="pb-3 pl-7 text-xs text-gray-400 space-y-1.5">{children}</div>}
     </div>
@@ -290,13 +287,18 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
     return (
       <div className="max-w-xl mx-auto my-16 px-4">
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-10 text-center">
-          <Activity className="w-10 h-10 text-blue-400 mx-auto mb-3" />
-          <h2 className="text-lg font-semibold text-white mb-1">Pick a trial to inspect</h2>
+          <div className="flex justify-center gap-1.5 mb-5" aria-hidden="true">
+            <span className="tick tick-pass" />
+            <span className="tick tick-pass" />
+            <span className="tick tick-fail" />
+            <span className="tick tick-pass" />
+          </div>
+          <h2 className="text-lg font-medium text-gray-100 mb-1">Pick a trial to inspect</h2>
           <p className="text-sm text-gray-400 mb-6">
             Open any task from a run's results (or from Failure Analysis) to see exactly what the agent did and why it was graded that way.
           </p>
           {onBack && (
-            <button onClick={onBack} className="bg-blue-600 hover:bg-blue-500 text-white px-5 py-2.5 rounded-lg text-sm font-semibold">
+            <button onClick={onBack} className="bg-blue-600 h-10 px-5 rounded-lg text-sm font-medium transition-colors">
               Go to Run Evals
             </button>
           )}
@@ -306,7 +308,7 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
   }
 
   if (loading && !trial) {
-    return <div className="p-16 text-center text-sm text-gray-400 font-mono">loading trace…</div>;
+    return <div className="p-16 text-center text-sm text-gray-400">Loading trace</div>;
   }
 
   if (error || !trial) {
@@ -334,7 +336,7 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
       {/* ---------- nav bar ---------- */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         {onBack ? (
-          <button onClick={onBack} className="inline-flex items-center gap-1.5 text-xs text-gray-400 hover:text-white">
+          <button onClick={onBack} className="inline-flex items-center gap-1.5 text-[13px] text-gray-400 hover:text-gray-100 transition-colors">
             <ArrowLeft className="w-3.5 h-3.5" /> Back to results
           </button>
         ) : (
@@ -345,8 +347,9 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
             {nextFailure && (
               <button
                 onClick={() => setCurrentId(nextFailure.id)}
-                className="text-xs px-3 py-1.5 rounded-lg border border-rose-500/25 text-rose-300 hover:bg-rose-500/10"
+                className="h-8 text-xs px-3 rounded-lg border border-white/[0.08] bg-gray-900 text-gray-100 hover:bg-gray-800 transition-colors inline-flex items-center gap-2"
               >
+                <span className="tick tick-fail !w-2 !h-2" aria-hidden="true" />
                 Next failure
               </button>
             )}
@@ -354,19 +357,19 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
               <button
                 onClick={() => go(-1)}
                 disabled={index <= 0}
-                className="p-1.5 text-gray-400 hover:text-white hover:bg-white/[0.05] disabled:opacity-30"
+                className="h-8 w-8 grid place-items-center text-gray-400 hover:text-gray-100 hover:bg-white/[0.04] disabled:opacity-30 transition-colors"
                 aria-label="Previous trial"
                 title="Previous (←)"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
-              <span className="px-2 text-[11px] font-mono text-gray-400">
+              <span className="px-2 text-xs font-mono text-gray-400 tabular-nums">
                 {index + 1} / {siblings.length}
               </span>
               <button
                 onClick={() => go(1)}
                 disabled={index >= siblings.length - 1}
-                className="p-1.5 text-gray-400 hover:text-white hover:bg-white/[0.05] disabled:opacity-30"
+                className="h-8 w-8 grid place-items-center text-gray-400 hover:text-gray-100 hover:bg-white/[0.04] disabled:opacity-30 transition-colors"
                 aria-label="Next trial"
                 title="Next (→)"
               >
@@ -379,29 +382,23 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
 
       {/* ---------- verdict ---------- */}
       <section
-        className={`relative overflow-hidden rounded-2xl border p-6 ${
-          trial.success ? "border-emerald-400/25 bg-emerald-400/[0.04]" : "border-rose-500/30 bg-rose-500/[0.05]"
+        className={`relative overflow-hidden rounded-2xl border bg-gray-900 p-6 border-gray-800 border-l-2 ${
+          trial.success ? "border-l-emerald-500" : "border-l-rose-500"
         }`}
       >
-        <div
-          className={`pointer-events-none absolute -top-20 -right-20 w-72 h-72 rounded-full blur-3xl ${
-            trial.success ? "bg-emerald-400/10" : "bg-rose-500/15"
-          }`}
-        />
-        <div className="relative flex flex-col md:flex-row md:items-center gap-5">
-          <div
-            className={`w-14 h-14 shrink-0 rounded-2xl grid place-items-center ${
-              trial.success ? "bg-emerald-400/15 text-emerald-300" : "bg-rose-500/15 text-rose-300"
-            }`}
-          >
-            {trial.success ? <CheckCircle2 className="w-7 h-7" /> : <XCircle className="w-7 h-7" />}
-          </div>
+        <div className="relative flex flex-col md:flex-row md:items-center gap-6">
           <div className="flex-1 min-w-0">
-            <div className="eyebrow">
-              {trial.task_id} · try {trial.trial_index}
-              {trial.run_name ? ` · ${trial.run_name}` : ""}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+              <span className="font-mono text-gray-300">{trial.task_id}</span>
+              <span>try {trial.trial_index}</span>
+              {trial.run_name && <span className="truncate">{trial.run_name}</span>}
             </div>
-            <h1 className="text-2xl font-bold text-white mt-1">
+            <h1 className={`text-2xl font-medium mt-2 flex items-center gap-2.5 text-gray-100`}>
+              {trial.success ? (
+                <CheckCircle2 className="w-6 h-6 text-emerald-400 shrink-0" />
+              ) : (
+                <XCircle className="w-6 h-6 text-rose-400 shrink-0" />
+              )}
               {trial.success
                 ? "Passed every check"
                 : (() => {
@@ -409,11 +406,33 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
                     return t.charAt(0).toUpperCase() + t.slice(1);
                   })()}
             </h1>
-            <p className="text-sm text-gray-300 mt-1">
+            <p className="text-sm text-gray-400 mt-2 max-w-2xl">
               {trial.success
                 ? "The answer, the tools it used and the facts it stated all checked out."
                 : explainFailure(trial.failure_category) || "One or more checks failed. See below for details."}
             </p>
+            {(() => {
+              const tries = siblings.filter((t) => t.task_id === trial.task_id);
+              if (tries.length < 2) return null;
+              return (
+                <div className="mt-4 flex items-center gap-2 text-xs text-gray-500">
+                  <span>All tries of this task</span>
+                  <div className="flex items-center gap-1.5">
+                    {tries.map((t) => (
+                      <button
+                        key={t.id}
+                        onClick={() => setCurrentId(t.id)}
+                        title={`Try ${t.trial_index}: ${t.success ? "passed" : "failed"}`}
+                        aria-label={`Open try ${t.trial_index}`}
+                        className={`tick ${t.success ? "tick-pass" : "tick-fail"} ${
+                          t.id === currentId ? "outline outline-2 outline-offset-2 outline-gray-300" : "opacity-70 hover:opacity-100"
+                        } transition-opacity`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
           <div className="grid grid-cols-4 md:grid-cols-2 gap-2 shrink-0">
             {[
@@ -422,12 +441,12 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
               { icon: Hash, label: "tokens", value: String(trial.total_tokens) },
               { icon: Coins, label: "cost", value: `$${trial.estimated_cost.toFixed(4)}` }
             ].map(({ icon: Icon, label, value }) => (
-              <div key={label} className="px-3 py-2 rounded-lg bg-black/25 border border-white/[0.06]">
-                <div className="flex items-center gap-1 eyebrow !text-[9px]">
-                  <Icon className="w-3 h-3" />
+              <div key={label} className="px-3 py-2 rounded-lg bg-gray-950 border border-white/[0.06] min-w-[96px]">
+                <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                  <Icon className="w-3.5 h-3.5" />
                   {label}
                 </div>
-                <div className="font-mono text-sm text-white mt-0.5">{value}</div>
+                <div className="font-mono text-sm text-gray-100 mt-1 tabular-nums">{value}</div>
               </div>
             ))}
           </div>
@@ -439,8 +458,8 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
         <section className="lg:col-span-7 xl:col-span-8 bg-gray-900 border border-gray-800 rounded-2xl p-5 sm:p-6 space-y-5">
           <div className="flex items-center justify-between">
             <div>
-              <div className="eyebrow">What happened</div>
-              <h2 className="text-base font-semibold text-white">Step by step</h2>
+              <h2 className="text-[15px] font-medium text-gray-100">What happened</h2>
+              <div className="text-[13px] text-gray-500 mt-0.5">Every message and tool call, in order</div>
             </div>
             <span className="text-[11px] text-gray-500 font-mono">
               {trial.agent_version} {trial.dataset_id ? `· ${trial.dataset_id}` : ""}
@@ -448,7 +467,7 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
           </div>
 
           <Bubble who="user" label="Task">
-            {trial.task_input || <span className="text-gray-500 italic">The task text isn't available for this trial.</span>}
+            {trial.task_input || <span className="text-gray-500">The task text isn't available for this trial</span>}
           </Bubble>
 
           {steps.map((step, i) => {
@@ -456,14 +475,14 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
             if (isFinal) return null; // rendered below as the final answer
             return (
               <div key={i} className="relative pl-11">
-                <div className="absolute left-4 top-0 bottom-0 w-px bg-gradient-to-b from-white/10 to-transparent" />
+                <div className="absolute left-4 top-0 bottom-0 w-px bg-white/[0.08]" />
                 <div className="eyebrow mb-2 flex items-center gap-2">
                   <span className="font-mono">step {step.step_index}</span>
                 </div>
                 <div className="space-y-2">
                   {step.thought && (
-                    <div className="flex gap-2 text-[13px] text-gray-300 italic">
-                      <Brain className="w-4 h-4 text-blue-300 shrink-0 mt-0.5" />
+                    <div className="flex gap-2 text-[13px] text-gray-400">
+                      <Brain className="w-4 h-4 text-gray-500 shrink-0 mt-0.5" />
                       <span>{step.thought}</span>
                     </div>
                   )}
@@ -481,7 +500,7 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
           {steps.length === 0 && <p className="text-xs text-gray-500 pl-11">No steps were recorded.</p>}
 
           <Bubble who="agent" label="Final answer" highlight={trial.success ? "pass" : "fail"}>
-            {finalAnswer || <span className="text-gray-500 italic">(no answer)</span>}
+            {finalAnswer || <span className="text-gray-500">(no answer)</span>}
           </Bubble>
         </section>
 
@@ -489,7 +508,7 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
         <aside className="lg:col-span-5 xl:col-span-4 space-y-5 lg:sticky lg:top-24">
           <section className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
             <div className="eyebrow">Why it {trial.success ? "passed" : "failed"}</div>
-            <h2 className="text-base font-semibold text-white mb-2">Checks</h2>
+            <h2 className="text-base font-semibold text-gray-100 mb-2">Checks</h2>
 
             <CheckSection icon={<Target className="w-4 h-4" />} title="Answer & outcome" ok={!!outcome?.passed}>
               {(outcome?.reasons || []).map((r: string, i: number) => (
@@ -551,7 +570,7 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
                     <span className="block text-[11px] text-gray-500">{judge[k]?.explanation}</span>
                   </div>
                 ))}
-                <p className="text-[10px] text-gray-600 font-mono">judge: {judge.judge_model} · advisory, not part of pass/fail</p>
+                <p className="text-[11px] text-gray-600 font-mono">judge: {judge.judge_model} · advisory, not part of pass/fail</p>
               </CheckSection>
             )}
           </section>
@@ -559,7 +578,7 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
           {Object.keys(expected).length > 0 && (
             <section className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
               <div className="eyebrow">The task asked for</div>
-              <h2 className="text-base font-semibold text-white mb-3">Expectations</h2>
+              <h2 className="text-base font-semibold text-gray-100 mb-3">Expectations</h2>
               <dl className="space-y-2.5">
                 {Object.entries(expected).map(([k, v]) => (
                   <div key={k} className="grid grid-cols-[110px_1fr] gap-2 text-xs items-start">
@@ -573,10 +592,10 @@ export const TrajectoryViewer: React.FC<TrajectoryViewerProps> = ({ trialId, onB
 
           {trial.actual_db_state && Object.keys(trial.actual_db_state).length > 0 && (
             <details className="bg-gray-900 border border-gray-800 rounded-2xl p-5 group">
-              <summary className="cursor-pointer list-none flex items-center gap-2 text-sm font-semibold text-white">
-                <Database className="w-4 h-4 text-emerald-400" />
+              <summary className="cursor-pointer list-none flex items-center gap-2 text-sm font-semibold text-gray-100">
+                <Database className="w-4 h-4 text-gray-500" />
                 Database afterwards
-                <ChevronDown className="w-3.5 h-3.5 text-gray-500 ml-auto group-open:rotate-180 transition" />
+                <ChevronDown className="w-3.5 h-3.5 text-gray-500 ml-auto group-open:rotate-180 transition-colors" />
               </summary>
               <div className="mt-3">
                 <JsonBlock label="State" value={trial.actual_db_state} />

@@ -148,19 +148,19 @@ export const FailureAnalysis: React.FC<FailureAnalysisProps> = ({ onSelectTrial 
           return (
             <div
               key={cat.key}
-              className={`p-3.5 rounded-xl border transition ${
+              className={`p-3.5 rounded-xl border transition-colors ${
                 count > 0
                   ? "bg-gray-900 border-amber-900/40 hover:border-amber-700/60"
                   : "bg-gray-950/60 border-gray-800/80 text-gray-500"
               }`}
             >
-              <div className="text-[10px] font-bold uppercase tracking-wider text-gray-400 truncate mb-1">
+              <div className="text-[11px] font-bold text-gray-400 truncate mb-1">
                 {cat.label}
               </div>
               <div className={`text-2xl font-black ${count > 0 ? "text-amber-400" : "text-gray-600"}`}>
                 {count}
               </div>
-              <div className="text-[10px] text-gray-500 mt-1">
+              <div className="text-[11px] text-gray-500 mt-1">
                 {count > 0 ? "Flagged by graders" : "No occurrences"}
               </div>
             </div>
@@ -182,7 +182,7 @@ export const FailureAnalysis: React.FC<FailureAnalysisProps> = ({ onSelectTrial 
 
         <div className="overflow-x-auto max-h-[550px] overflow-y-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-gray-950 text-gray-400 sticky top-0 uppercase tracking-wider text-[10px]">
+            <thead className="bg-gray-950 text-gray-400 sticky top-0 text-[11px]">
               <tr>
                 <th className="py-2.5 px-3">Trial ID</th>
                 <th className="py-2.5 px-3">Task ID</th>
@@ -201,7 +201,7 @@ export const FailureAnalysis: React.FC<FailureAnalysisProps> = ({ onSelectTrial 
                 </tr>
               ) : (
                 failedTrials.map((t) => (
-                  <tr key={t.id} className="hover:bg-gray-800/40 transition">
+                  <tr key={t.id} className="hover:bg-gray-800/40 transition-colors">
                     <td className="py-2 px-3 font-mono text-gray-400 truncate max-w-[110px]">{t.id}</td>
                     <td className="py-2 px-3 font-mono font-bold text-blue-400">{t.task_id}</td>
                     <td className="py-2 px-3">
@@ -214,12 +214,12 @@ export const FailureAnalysis: React.FC<FailureAnalysisProps> = ({ onSelectTrial 
                     </td>
                     <td className="py-2 px-3">
                       {t.is_reviewed ? (
-                        <span className="text-emerald-400 text-[10px] uppercase font-bold flex items-center space-x-1">
+                        <span className="text-emerald-400 text-[11px] font-bold flex items-center space-x-1">
                           <CheckCircle2 className="w-3 h-3" />
                           <span>Reviewed</span>
                         </span>
                       ) : (
-                        <span className="text-amber-400 text-[10px] uppercase font-bold">Pending Review</span>
+                        <span className="text-amber-400 text-[11px] font-bold">Pending Review</span>
                       )}
                     </td>
                     <td className="py-2 px-3">
@@ -259,7 +259,7 @@ export const FailureAnalysis: React.FC<FailureAnalysisProps> = ({ onSelectTrial 
 
       {/* Review & Annotate Modal */}
       {annotatingTrial && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
           <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 max-w-lg w-full space-y-4 shadow-2xl">
             <div className="flex items-center justify-between pb-3 border-b border-gray-800">
               <h3 className="text-base font-bold text-gray-100">Review & Annotate Trial</h3>
@@ -319,7 +319,7 @@ export const FailureAnalysis: React.FC<FailureAnalysisProps> = ({ onSelectTrial 
               </button>
               <button
                 onClick={handleSaveAnnotation}
-                className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-4 py-2 rounded-lg transition"
+                className="bg-blue-600 hover:bg-blue-500 text-gray-100 text-xs font-semibold px-4 py-2 rounded-lg transition-colors"
               >
                 Save Review
               </button>

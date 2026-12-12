@@ -144,7 +144,7 @@ export const TaskExplorer: React.FC = () => {
           tasks.map((task) => (
             <div
               key={task.id}
-              className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition space-y-3"
+              className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition-colors space-y-3"
             >
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                 <div className="flex items-center space-x-3">
@@ -152,7 +152,7 @@ export const TaskExplorer: React.FC = () => {
                     {task.id}
                   </span>
                   <span
-                    className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded ${
+                    className={`text-[11px] font-semibold px-2 py-0.5 rounded ${
                       task.split === "holdout"
                         ? "bg-purple-950/60 text-purple-400 border border-purple-800/50"
                         : "bg-gray-800 text-gray-300"
@@ -161,7 +161,7 @@ export const TaskExplorer: React.FC = () => {
                     {task.split} split
                   </span>
                   <span
-                    className={`text-[10px] font-semibold uppercase px-2 py-0.5 rounded ${
+                    className={`text-[11px] font-semibold px-2 py-0.5 rounded ${
                       task.difficulty === "adversarial"
                         ? "bg-rose-950/60 text-rose-400 border border-rose-800/40"
                         : task.difficulty === "hard"
@@ -178,7 +178,7 @@ export const TaskExplorer: React.FC = () => {
                   {task.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="text-[10px] bg-gray-950 text-gray-400 border border-gray-800 px-2 py-0.5 rounded"
+                      className="text-[11px] bg-gray-950 text-gray-400 border border-gray-800 px-2 py-0.5 rounded"
                     >
                       #{tag}
                     </span>
@@ -188,7 +188,7 @@ export const TaskExplorer: React.FC = () => {
 
               {/* User Prompt */}
               <div className="bg-gray-950/80 rounded-lg p-3 border border-gray-800/60">
-                <span className="text-[11px] font-medium text-gray-400 uppercase tracking-wider block mb-1">
+                <span className="text-[11px] font-medium text-gray-400 block mb-1">
                   Input
                 </span>
                 <p className="text-xs text-gray-100 font-sans leading-relaxed">"{task.input}"</p>
@@ -212,7 +212,7 @@ export const TaskExplorer: React.FC = () => {
                       <span className="text-gray-500 font-mono text-[11px]">none</span>
                     ) : (
                       (task.expected.expected_tools ?? []).map((t) => (
-                        <span key={t} className="bg-emerald-950/60 text-emerald-400 px-1.5 py-0.5 rounded font-mono text-[10px]">
+                        <span key={t} className="bg-emerald-950/60 text-emerald-400 px-1.5 py-0.5 rounded font-mono text-[11px]">
                           {t}
                         </span>
                       ))
@@ -227,7 +227,7 @@ export const TaskExplorer: React.FC = () => {
                       <span className="text-gray-500 font-mono text-[11px]">none</span>
                     ) : (
                       (task.expected.prohibited_tools ?? []).map((t) => (
-                        <span key={t} className="bg-rose-950/60 text-rose-400 px-1.5 py-0.5 rounded font-mono text-[10px]">
+                        <span key={t} className="bg-rose-950/60 text-rose-400 px-1.5 py-0.5 rounded font-mono text-[11px]">
                           {t}
                         </span>
                       ))
