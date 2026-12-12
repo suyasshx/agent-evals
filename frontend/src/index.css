@@ -1,114 +1,113 @@
-@import "@fontsource-variable/space-grotesk";
+@import "@fontsource-variable/geist";
 @import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
 
 /*
- * Design system: "lab instrument".
+ * Design system: "instrument bench".
+ * Graphite surfaces, one teal accent, muted pass/fail colours that only carry meaning.
  * Every page uses Tailwind's colour names (gray, blue, emerald, …), so re-mapping the
  * palettes here re-themes the whole app at once:
- *   gray    -> ink (cool, slightly violet neutrals)
- *   blue    -> signal violet (primary accent)
- *   emerald -> acid lime (pass / healthy)
- *   rose    -> hot coral (fail / danger)
- *   amber   -> saffron (warning)
- *   purple  -> magenta
- *   indigo  -> cyan
+ *   gray    -> graphite (neutral)
+ *   blue    -> teal (the one accent: selection, focus, the key figure)
+ *   emerald -> pass green (muted)
+ *   rose    -> fail red (muted)
+ *   amber   -> warning (muted)
+ *   purple  -> mauve, indigo -> steel (secondary chart series only)
  */
 @theme {
-  --font-sans: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, "SFMono-Regular", Menlo, monospace;
 
-  --color-gray-50: #f4f4fa;
-  --color-gray-100: #ebebf5;
-  --color-gray-200: #d3d3e4;
-  --color-gray-300: #adadc6;
-  --color-gray-400: #8a8aa8;
-  --color-gray-500: #686886;
-  --color-gray-600: #4a4a64;
-  --color-gray-700: #323249;
-  --color-gray-800: #232336;
-  --color-gray-900: #15151f;
-  --color-gray-950: #0c0c14;
+  /* Two weights: 400 and 500. Heavier classes in the pages resolve to 500. */
+  --font-weight-semibold: 500;
+  --font-weight-bold: 500;
+  --font-weight-extrabold: 500;
+  --font-weight-black: 500;
 
-  --color-blue-300: #c9bbff;
-  --color-blue-400: #a990ff;
-  --color-blue-500: #8f70ff;
-  --color-blue-600: #7552f5;
-  --color-blue-700: #5f3fd6;
-  --color-blue-800: #45309a;
-  --color-blue-900: #2c2163;
-  --color-blue-950: #191337;
+  --color-gray-50: #f6f6f6;
+  --color-gray-100: #ededed;
+  --color-gray-200: #dcdcdf;
+  --color-gray-300: #c4c4c8;
+  --color-gray-400: #a1a1a6;
+  --color-gray-500: #85858b;
+  --color-gray-600: #6b6b71;
+  --color-gray-700: #333336;
+  --color-gray-800: #262628;
+  --color-gray-900: #19191b;
+  --color-gray-950: #0f0f10;
 
-  --color-emerald-300: #e0fba2;
-  --color-emerald-400: #c6f26b;
-  --color-emerald-500: #a8e03e;
-  --color-emerald-600: #85bb27;
-  --color-emerald-700: #608b1a;
-  --color-emerald-800: #3f5b14;
-  --color-emerald-900: #27390e;
-  --color-emerald-950: #151f08;
+  --color-blue-300: #9ee0da;
+  --color-blue-400: #5ccbc3;
+  --color-blue-500: #33b6b0;
+  --color-blue-600: #26968f;
+  --color-blue-700: #1e7772;
+  --color-blue-800: #175a56;
+  --color-blue-900: #103d3b;
+  --color-blue-950: #0a2524;
 
-  --color-rose-300: #ffb6c1;
-  --color-rose-400: #ff7d91;
-  --color-rose-500: #ff4f6e;
-  --color-rose-600: #e03150;
-  --color-rose-700: #b2203d;
-  --color-rose-800: #7a1931;
-  --color-rose-900: #4d1022;
-  --color-rose-950: #2a0913;
+  --color-emerald-300: #b4dca0;
+  --color-emerald-400: #8cc56f;
+  --color-emerald-500: #74ae58;
+  --color-emerald-600: #5e9146;
+  --color-emerald-700: #4a7337;
+  --color-emerald-800: #365429;
+  --color-emerald-900: #24381c;
+  --color-emerald-950: #142010;
 
-  --color-amber-300: #ffe08c;
-  --color-amber-400: #ffc94f;
-  --color-amber-500: #f5b01f;
-  --color-amber-600: #d08e0c;
-  --color-amber-700: #a06c08;
-  --color-amber-800: #6b4807;
-  --color-amber-900: #402b06;
-  --color-amber-950: #241804;
+  --color-rose-300: #f2a6a8;
+  --color-rose-400: #e8696e;
+  --color-rose-500: #e5484d;
+  --color-rose-600: #c93a3f;
+  --color-rose-700: #a12e32;
+  --color-rose-800: #732226;
+  --color-rose-900: #4a171a;
+  --color-rose-950: #2a0d0f;
 
-  --color-purple-300: #f9aae8;
-  --color-purple-400: #f474d0;
-  --color-purple-500: #e84cb8;
-  --color-purple-600: #c43096;
-  --color-purple-700: #962374;
-  --color-purple-800: #66194f;
-  --color-purple-900: #3f1031;
-  --color-purple-950: #24091c;
+  --color-amber-300: #ecd09a;
+  --color-amber-400: #dcb36a;
+  --color-amber-500: #c99a45;
+  --color-amber-600: #a87d32;
+  --color-amber-700: #866226;
+  --color-amber-800: #5f461c;
+  --color-amber-900: #3d2d13;
+  --color-amber-950: #22190b;
 
-  --color-indigo-300: #8eebff;
-  --color-indigo-400: #50d8f5;
-  --color-indigo-500: #1ebfe0;
-  --color-indigo-600: #139bb8;
-  --color-indigo-700: #0f7690;
-  --color-indigo-800: #0d5366;
-  --color-indigo-900: #0b3a47;
-  --color-indigo-950: #062229;
+  --color-purple-300: #d4c2d8;
+  --color-purple-400: #b79bbd;
+  --color-purple-500: #9c7fa3;
+  --color-purple-600: #7f6386;
+  --color-purple-700: #634d69;
+  --color-purple-800: #47384c;
+  --color-purple-900: #2e2431;
+  --color-purple-950: #1a151c;
 
-  --animate-rise: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
-  --animate-pulse-ring: pulse-ring 2.4s ease-out infinite;
+  --color-indigo-300: #b8c8dc;
+  --color-indigo-400: #8fa6c2;
+  --color-indigo-500: #7189aa;
+  --color-indigo-600: #5a7090;
+  --color-indigo-700: #465870;
+  --color-indigo-800: #334050;
+  --color-indigo-900: #222b36;
+  --color-indigo-950: #141a21;
+
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-rise: rise 0.36s cubic-bezier(0.22, 1, 0.36, 1) both;
 
   @keyframes rise {
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
-  }
-  @keyframes pulse-ring {
-    0% { box-shadow: 0 0 0 0 rgb(198 242 107 / 0.55); }
-    70% { box-shadow: 0 0 0 8px rgb(198 242 107 / 0); }
-    100% { box-shadow: 0 0 0 0 rgb(198 242 107 / 0); }
   }
 }
 
 @layer base {
   :root {
     color-scheme: dark;
-    --bg: #07070c;
-    --grid: rgb(255 255 255 / 0.035);
-    --glow-violet: rgb(117 82 245 / 0.22);
-    --glow-cyan: rgb(30 191 224 / 0.12);
-    --glow-lime: rgb(198 242 107 / 0.06);
+    --bg: #141415;
+    --hairline: rgb(237 237 237 / 0.08);
   }
 
-  html {
+  html,
+  body {
     background-color: var(--bg);
   }
 
@@ -118,29 +117,21 @@
     overflow-x: hidden;
     color: var(--color-gray-100);
     font-family: var(--font-sans);
-    font-feature-settings: "ss01", "ss02";
+    font-size: 14px;
     -webkit-font-smoothing: antialiased;
-    background-color: var(--bg);
-    /* aurora glows + faint instrument grid */
-    background-image:
-      radial-gradient(60rem 40rem at 85% -10%, var(--glow-violet), transparent 60%),
-      radial-gradient(45rem 30rem at -5% 20%, var(--glow-cyan), transparent 60%),
-      radial-gradient(40rem 30rem at 50% 110%, var(--glow-lime), transparent 60%),
-      linear-gradient(var(--grid) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-    background-size: auto, auto, auto, 32px 32px, 32px 32px;
-    background-attachment: fixed;
   }
 
   ::selection {
-    background: rgb(143 112 255 / 0.45);
+    background: rgb(51 182 176 / 0.35);
     color: white;
   }
 
   /* Numbers, IDs and code read best in the mono face with even digit widths */
+  code, pre, kbd, .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
   code, pre, kbd, .font-mono {
     font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
   }
 
   :focus-visible {
@@ -155,79 +146,93 @@
 }
 
 /*
- * Panels: every page builds cards as "bg-gray-900 … rounded-xl". Give them a glassy
- * top-lit surface and depth without touching each page. Deliberately un-layered: in
- * Tailwind v4 utilities sit in a later cascade layer, so a layered rule here would lose
- * to the page's own bg-/text- classes.
+ * Deliberately un-layered rules below: in Tailwind v4 utilities sit in a later cascade
+ * layer, so a layered rule here would lose to the pages' own classes.
  */
-  .rounded-xl.bg-gray-900,
-  .rounded-2xl.bg-gray-900 {
-    background-color: rgb(21 21 31 / 0.72);
-    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.045), rgb(255 255 255 / 0) 120px);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.06),
-      0 20px 40px -24px rgb(0 0 0 / 0.8);
-    backdrop-filter: blur(10px);
-  }
 
-  .rounded-xl.border-gray-800,
-  .rounded-2xl.border-gray-800 {
-    border-color: rgb(255 255 255 / 0.07);
-  }
+/* Cards: a plain raised surface with a hairline, no glass or shadow */
+.rounded-xl.border-gray-800,
+.rounded-2xl.border-gray-800,
+.rounded-lg.border-gray-800 {
+  border-color: var(--hairline);
+}
 
-  .rounded-xl.bg-gray-900:hover {
-    border-color: rgb(169 144 255 / 0.22);
-  }
+/* Primary action: off-white with dark text. The accent stays for selection and focus. */
+.bg-blue-600 {
+  background-color: var(--color-gray-100);
+  color: var(--color-gray-950);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5);
+}
+.bg-blue-600 .text-white,
+.bg-blue-600.text-white {
+  color: var(--color-gray-950);
+}
+.hover\:bg-blue-500:hover,
+.bg-blue-600:hover:not(:disabled) {
+  background-color: #ffffff;
+}
 
-  /* Primary buttons get a soft violet glow */
-  button.bg-blue-600 {
-    background-image: linear-gradient(180deg, rgb(255 255 255 / 0.14), rgb(255 255 255 / 0));
-    box-shadow: 0 8px 24px -10px rgb(117 82 245 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.2);
-  }
+/* Solid pass/fail fills need dark text */
+.bg-emerald-600.text-white,
+.bg-emerald-500.text-white {
+  color: var(--color-gray-950);
+}
 
-  /* Lime surfaces need dark text to stay readable */
-  .bg-emerald-600.text-white,
-  .bg-emerald-500.text-white {
-    color: var(--color-gray-950);
-  }
+/* Tables: quiet sentence-case header, row hover */
+table thead th {
+  font-size: 12px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--color-gray-500);
+  font-weight: 500;
+}
+table tbody tr {
+  transition: background-color 150ms var(--ease-out-quint);
+}
+table tbody tr:hover {
+  background-color: rgb(237 237 237 / 0.03);
+}
 
-  /* Tables: quieter header, row hover */
-  table thead th {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--color-gray-500);
-    font-weight: 500;
-  }
-  table tbody tr {
-    transition: background-color 120ms ease;
-  }
-  table tbody tr:hover {
-    background-color: rgb(143 112 255 / 0.05);
-  }
+/* Big figures in the mono face */
+.text-3xl.font-black,
+.text-2xl.font-black,
+.text-4xl.font-black {
+  font-family: var(--font-mono);
+  letter-spacing: -0.01em;
+  font-weight: 500;
+}
 
-  /* Big headline numbers in the mono face */
-  .text-3xl.font-black,
-  .text-2xl.font-black,
-  .text-4xl.font-black {
-    font-family: var(--font-mono);
-    letter-spacing: -0.04em;
-    font-weight: 700;
-  }
+/* Small section label: sentence case, muted */
+.eyebrow {
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 400;
+  color: var(--color-gray-500);
+}
 
-  .eyebrow {
-    font-family: var(--font-mono);
-    font-size: 10px;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-    color: var(--color-gray-500);
-  }
+.hairline {
+  background: var(--hairline);
+  height: 1px;
+}
 
-  .hairline {
-    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.12), transparent);
-    height: 1px;
-  }
+/* Signature: a trial tick. One square per trial, filled for pass, red for fail. */
+.tick {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.tick-pass {
+  background-color: var(--color-emerald-500);
+}
+.tick-fail {
+  background-color: var(--color-rose-500);
+}
+.tick-none {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px rgb(237 237 237 / 0.2);
+}
 
 /* Scrollbars */
 ::-webkit-scrollbar {
@@ -244,7 +249,7 @@
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgb(169 144 255 / 0.35);
+  background: rgb(255 255 255 / 0.16);
   background-clip: padding-box;
 }
 

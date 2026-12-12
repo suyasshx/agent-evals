@@ -103,7 +103,7 @@ export const Settings: React.FC = () => {
                 {modelProvider === "deterministic-mock" ? "Not Required (Mock Mode Active)" : "Configured via OPENAI_API_KEY environment variable"}
               </span>
             </div>
-            <span className="text-[10px] text-gray-500 uppercase tracking-wider">Masked for Security</span>
+            <span className="text-[11px] text-gray-500">Masked for Security</span>
           </div>
         </div>
 
@@ -158,7 +158,7 @@ export const Settings: React.FC = () => {
         <div className="flex justify-end">
           <button
             type="submit"
-            className="bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs px-5 py-2.5 rounded-lg transition flex items-center space-x-1.5 shadow-lg shadow-blue-600/30"
+            className="bg-blue-600 hover:bg-blue-500 text-gray-100 font-semibold text-xs px-5 py-2.5 rounded-lg transition-colors flex items-center space-x-1.5"
           >
             <Save className="w-3.5 h-3.5" />
             <span>Save Configuration</span>

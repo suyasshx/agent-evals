@@ -77,7 +77,7 @@ export const VersionComparison: React.FC = () => {
         {/* Version Pickers */}
         <div className="flex items-center space-x-3 bg-gray-900 border border-gray-800 p-2 rounded-xl text-xs">
           <div>
-            <span className="text-gray-500 block text-[10px]">Baseline</span>
+            <span className="text-gray-500 block text-[11px]">Baseline</span>
             <select
               value={v1}
               onChange={(e) => setV1(e.target.value)}
@@ -90,7 +90,7 @@ export const VersionComparison: React.FC = () => {
           <ArrowRight className="w-4 h-4 text-gray-500 mt-3" />
 
           <div>
-            <span className="text-gray-500 block text-[10px]">Candidate</span>
+            <span className="text-gray-500 block text-[11px]">Candidate</span>
             <select
               value={v2}
               onChange={(e) => setV2(e.target.value)}
@@ -101,7 +101,7 @@ export const VersionComparison: React.FC = () => {
           </div>
 
           <div>
-            <span className="text-gray-500 block text-[10px]">Dataset</span>
+            <span className="text-gray-500 block text-[11px]">Dataset</span>
             <select
               value={datasetId}
               onChange={(e) => setDatasetId(e.target.value)}
@@ -137,7 +137,7 @@ export const VersionComparison: React.FC = () => {
           >
             <div className="flex items-center justify-between">
               <div>
-                <span className="text-xs uppercase font-bold tracking-wider text-gray-400 block mb-1">
+                <span className="text-xs font-bold text-gray-400 block mb-1">
                   Deployment Gate Decision
                 </span>
                 <div className="text-2xl font-black flex items-center space-x-3">
@@ -185,7 +185,7 @@ export const VersionComparison: React.FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {/* Baseline vs Candidate Success Rates */}
               <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-3">
-                <h3 className="text-xs font-bold text-gray-300 uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-gray-300">
                   Success Rate Comparison
                 </h3>
                 <div className="space-y-3 pt-2">
@@ -219,22 +219,22 @@ export const VersionComparison: React.FC = () => {
 
               {/* McNemar Test */}
               <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-2">
-                <h3 className="text-xs font-bold text-gray-300 uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-gray-300">
                   McNemar's Paired Significance Test
                 </h3>
                 <div className="pt-2">
                   <div className="text-xs text-gray-400">p-value:</div>
-                  <div className="text-2xl font-black text-white font-mono">{devComp.p_value.toFixed(4)}</div>
+                  <div className="text-2xl font-black text-gray-100 font-mono">{devComp.p_value.toFixed(4)}</div>
                   <div className="text-xs text-gray-400 mt-1">
                     Chi-Square Statistic: <strong className="text-gray-200 font-mono">{devComp.statistic.toFixed(2)}</strong>
                   </div>
                   <div className="mt-3">
                     {devComp.is_statistically_significant ? (
-                      <span className="bg-emerald-950/60 border border-emerald-800/40 text-emerald-400 px-2 py-0.5 rounded text-[10px] font-bold">
+                      <span className="bg-emerald-950/60 border border-emerald-800/40 text-emerald-400 px-2 py-0.5 rounded text-[11px] font-bold">
                         STATISTICALLY SIGNIFICANT (p &lt; 0.05)
                       </span>
                     ) : (
-                      <span className="bg-gray-800 text-gray-400 px-2 py-0.5 rounded text-[10px] font-bold">
+                      <span className="bg-gray-800 text-gray-400 px-2 py-0.5 rounded text-[11px] font-bold">
                         NON-SIGNIFICANT (p ≥ 0.05)
                       </span>
                     )}
@@ -244,17 +244,17 @@ export const VersionComparison: React.FC = () => {
 
               {/* Discordant Task Contingency Table */}
               <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-2">
-                <h3 className="text-xs font-bold text-gray-300 uppercase tracking-wider">
+                <h3 className="text-xs font-bold text-gray-300">
                   Paired Task Transitions
                 </h3>
                 <div className="grid grid-cols-2 gap-2 text-center text-xs pt-1 font-mono">
                   <div className="bg-gray-950 p-2.5 rounded border border-gray-800">
                     <span className="text-lg font-bold text-emerald-400 block">{devComp.contingency_table.v2_only}</span>
-                    <span className="text-[10px] text-gray-400 font-sans">Fixes (V2 Won)</span>
+                    <span className="text-[11px] text-gray-400 font-sans">Fixes (V2 Won)</span>
                   </div>
                   <div className="bg-gray-950 p-2.5 rounded border border-gray-800">
                     <span className="text-lg font-bold text-rose-400 block">{devComp.contingency_table.v1_only}</span>
-                    <span className="text-[10px] text-gray-400 font-sans">Regressions (V1 Won)</span>
+                    <span className="text-[11px] text-gray-400 font-sans">Regressions (V1 Won)</span>
                   </div>
                   <div className="bg-gray-950 p-2.5 rounded border border-gray-800 col-span-2">
                     <span className="text-xs text-gray-400 font-sans">Both Passed: </span>

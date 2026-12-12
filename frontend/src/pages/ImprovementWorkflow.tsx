@@ -64,7 +64,7 @@ export const ImprovementWorkflow: React.FC = () => {
 
       {/* 12-Step Lifecycle Diagram Banner */}
       <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 space-y-4">
-        <h3 className="text-xs font-bold text-blue-400 uppercase tracking-wider flex items-center space-x-2">
+        <h3 className="text-xs font-bold text-blue-400 flex items-center space-x-2">
           <Layers className="w-4 h-4" />
           <span>Continuous Improvement Protocol Lifecycle</span>
         </h3>
@@ -121,12 +121,12 @@ export const ImprovementWorkflow: React.FC = () => {
                   <div className="flex items-center space-x-2">
                     <span className="font-mono font-bold text-xs text-gray-100">{v.version_tag}</span>
                     {v.is_active && (
-                      <span className="bg-emerald-950 text-emerald-400 border border-emerald-800 text-[10px] uppercase font-bold px-2 py-0.5 rounded">
+                      <span className="bg-emerald-950 text-emerald-400 border border-emerald-800 text-[11px] font-bold px-2 py-0.5 rounded">
                         Active Production
                       </span>
                     )}
                     {v.is_promoted && !v.is_active && (
-                      <span className="bg-blue-950 text-blue-400 border border-blue-800 text-[10px] uppercase font-bold px-2 py-0.5 rounded">
+                      <span className="bg-blue-950 text-blue-400 border border-blue-800 text-[11px] font-bold px-2 py-0.5 rounded">
                         Promoted
                       </span>
                     )}
@@ -138,7 +138,7 @@ export const ImprovementWorkflow: React.FC = () => {
                   {!v.is_active && (
                     <button
                       onClick={() => handlePromote(v.id)}
-                      className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition"
+                      className="bg-blue-600 hover:bg-blue-500 text-gray-100 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors"
                     >
                       Promote to Active
                     </button>
@@ -152,10 +152,10 @@ export const ImprovementWorkflow: React.FC = () => {
         {/* Regression Tasks Backlog */}
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-bold text-gray-300 uppercase tracking-wider">
+            <h3 className="text-xs font-bold text-gray-300">
               Regression Backlog ({regressionTasks.length})
             </h3>
-            <span className="text-[10px] text-gray-500">Auto-Deduplicated</span>
+            <span className="text-[11px] text-gray-500">Auto-Deduplicated</span>
           </div>
 
           <div className="space-y-2 max-h-[450px] overflow-y-auto">
@@ -168,7 +168,7 @@ export const ImprovementWorkflow: React.FC = () => {
                 <div key={rt.id} className="bg-gray-950 p-3 rounded-lg border border-gray-800 text-xs space-y-1">
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-blue-400 font-semibold">{rt.id}</span>
-                    <span className="text-[10px] text-gray-500">{rt.dataset_version}</span>
+                    <span className="text-[11px] text-gray-500">{rt.dataset_version}</span>
                   </div>
                   <p className="text-gray-300 text-[11px] truncate">{rt.input}</p>
                 </div>

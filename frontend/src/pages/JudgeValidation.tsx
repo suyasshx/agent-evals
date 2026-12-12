@@ -72,7 +72,7 @@ export const JudgeValidation: React.FC = () => {
       {/* Primary Validation Metrics Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {/* Cohen's Kappa */}
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition">
+        <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition-colors">
           <div className="flex items-center justify-between text-gray-400 mb-2 text-xs font-medium">
             <span>Cohen's Kappa (κ)</span>
             <Scale className="w-4 h-4 text-blue-400" />
@@ -84,19 +84,19 @@ export const JudgeValidation: React.FC = () => {
         </div>
 
         {/* Accuracy */}
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition">
+        <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition-colors">
           <div className="flex items-center justify-between text-gray-400 mb-2 text-xs font-medium">
             <span>Overall Accuracy</span>
             <CheckCircle2 className="w-4 h-4 text-emerald-400" />
           </div>
-          <div className="text-3xl font-black text-white">{(accuracy * 100).toFixed(1)}%</div>
+          <div className="text-3xl font-black text-gray-100">{(accuracy * 100).toFixed(1)}%</div>
           <div className="text-[11px] text-gray-500 mt-2">
             Agreement with Human Ground Truth
           </div>
         </div>
 
         {/* TPR (Sensitivity) */}
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition">
+        <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition-colors">
           <div className="flex items-center justify-between text-gray-400 mb-2 text-xs font-medium">
             <span>True Positive Rate (TPR)</span>
             <Percent className="w-4 h-4 text-emerald-400" />
@@ -108,7 +108,7 @@ export const JudgeValidation: React.FC = () => {
         </div>
 
         {/* TNR (Specificity) */}
-        <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition">
+        <div className="bg-gray-900 border border-gray-800 rounded-xl p-5 hover:border-gray-700 transition-colors">
           <div className="flex items-center justify-between text-gray-400 mb-2 text-xs font-medium">
             <span>True Negative Rate (TNR)</span>
             <Percent className="w-4 h-4 text-purple-400" />
@@ -131,7 +131,7 @@ export const JudgeValidation: React.FC = () => {
 
           <div className="grid grid-cols-3 gap-2 text-center text-xs font-mono pt-2">
             {/* Header row */}
-            <div className="p-2 text-gray-500 text-[10px] uppercase font-sans">Ground \ Pred</div>
+            <div className="p-2 text-gray-500 text-[11px] font-sans">Ground \ Pred</div>
             <div className="p-2 font-bold text-gray-300 bg-gray-950 rounded">Judge PASS</div>
             <div className="p-2 font-bold text-gray-300 bg-gray-950 rounded">Judge FAIL</div>
 
@@ -141,11 +141,11 @@ export const JudgeValidation: React.FC = () => {
             </div>
             <div className="p-4 bg-emerald-950/50 border border-emerald-800/40 rounded-lg">
               <span className="text-2xl font-black text-emerald-400 block">{confusion_matrix.true_positive}</span>
-              <span className="text-[10px] text-emerald-500 font-sans">True Positive</span>
+              <span className="text-[11px] text-emerald-500 font-sans">True Positive</span>
             </div>
             <div className="p-4 bg-rose-950/40 border border-rose-800/30 rounded-lg">
               <span className="text-2xl font-black text-rose-400 block">{confusion_matrix.false_negative}</span>
-              <span className="text-[10px] text-rose-500 font-sans">False Negative</span>
+              <span className="text-[11px] text-rose-500 font-sans">False Negative</span>
             </div>
 
             {/* Row 2: Human FAIL */}
@@ -154,11 +154,11 @@ export const JudgeValidation: React.FC = () => {
             </div>
             <div className="p-4 bg-amber-950/40 border border-amber-800/30 rounded-lg">
               <span className="text-2xl font-black text-amber-400 block">{confusion_matrix.false_positive}</span>
-              <span className="text-[10px] text-amber-500 font-sans">False Positive</span>
+              <span className="text-[11px] text-amber-500 font-sans">False Positive</span>
             </div>
             <div className="p-4 bg-purple-950/50 border border-purple-800/40 rounded-lg">
               <span className="text-2xl font-black text-purple-400 block">{confusion_matrix.true_negative}</span>
-              <span className="text-[10px] text-purple-500 font-sans">True Negative</span>
+              <span className="text-[11px] text-purple-500 font-sans">True Negative</span>
             </div>
           </div>
         </div>

@@ -35,7 +35,7 @@ export function App() {
         <Topbar activeTab={activeTab} onTabChange={changeTab} />
 
         {/* key forces the entrance animation on every page change */}
-        <main key={activeTab} className="flex-1 animate-rise">
+        <main key={activeTab} className="flex-1 w-full max-w-[1600px] animate-rise">
           {activeTab === "overview" && <Overview onSelectTrial={handleSelectTrial} onNavigateTab={changeTab} />}
           {activeTab === "runs" && <RunEvaluations onSelectTrial={handleSelectTrial} />}
           {activeTab === "tasks" && <TaskExplorer />}
@@ -52,10 +52,6 @@ export function App() {
           {activeTab === "settings" && <Settings />}
         </main>
 
-        <footer className="px-6 py-5 text-[11px] text-gray-600 flex items-center justify-between border-t border-white/[0.04]">
-          <span className="font-mono">agent-evals · measure → explain → improve</span>
-          <span className="hidden sm:inline">Graders · hallucination audits · gated promotion</span>
-        </footer>
       </div>
     </div>
   );

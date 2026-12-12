@@ -85,7 +85,7 @@ export const LiveChat: React.FC = () => {
           <button
             key={i}
             onClick={() => setInput(p)}
-            className="bg-gray-900 hover:bg-gray-800 text-gray-300 border border-gray-800 px-2.5 py-1 rounded text-[11px] whitespace-nowrap transition"
+            className="bg-gray-900 hover:bg-gray-800 text-gray-300 border border-gray-800 px-2.5 py-1 rounded text-[11px] whitespace-nowrap transition-colors"
           >
             {p}
           </button>
@@ -103,7 +103,7 @@ export const LiveChat: React.FC = () => {
               <div
                 className={`max-w-xl rounded-2xl px-4 py-3 text-xs leading-relaxed ${
                   m.role === "user"
-                    ? "bg-blue-600 text-white shadow-md shadow-blue-600/20"
+                    ? "bg-blue-600 text-gray-100 shadow-md shadow-blue-600/20"
                     : "bg-gray-950 border border-gray-800 text-gray-100 shadow-md"
                 }`}
               >
@@ -112,7 +112,7 @@ export const LiveChat: React.FC = () => {
 
               {/* Tool Execution Tags */}
               {m.tools && m.tools.length > 0 && (
-                <div className="flex items-center space-x-1.5 mt-1.5 text-[10px] text-gray-500 font-mono">
+                <div className="flex items-center space-x-1.5 mt-1.5 text-[11px] text-gray-500 font-mono">
                   <Terminal className="w-3 h-3 text-purple-400" />
                   <span>Executed:</span>
                   {m.tools.map((t) => (
@@ -146,7 +146,7 @@ export const LiveChat: React.FC = () => {
           <button
             type="submit"
             disabled={loading || !input.trim()}
-            className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white px-4 py-2.5 rounded-xl text-xs font-semibold transition flex items-center space-x-1.5 shadow-md shadow-blue-600/30"
+            className="bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-gray-100 px-4 py-2.5 rounded-xl text-xs font-semibold transition-colors flex items-center space-x-1.5 shadow-md shadow-blue-600/30"
           >
             <Send className="w-3.5 h-3.5" />
             <span>Send</span>

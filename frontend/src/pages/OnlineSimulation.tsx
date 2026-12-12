@@ -75,7 +75,7 @@ export const OnlineSimulation: React.FC = () => {
           <span className="text-gray-400">Review Queue Alerts:</span>
           <span
             className={`font-black font-mono px-2 py-0.5 rounded ${
-              flaggedCount > 0 ? "bg-rose-950 text-rose-400 border border-rose-800 animate-pulse" : "bg-gray-800 text-gray-300"
+              flaggedCount > 0 ? "bg-rose-950 text-rose-400 border border-rose-800" : "bg-gray-800 text-gray-300"
             }`}
           >
             {flaggedCount} FLAGGED
@@ -86,7 +86,7 @@ export const OnlineSimulation: React.FC = () => {
       {/* Simulator Control Panel */}
       <div className="bg-gray-900 border border-gray-800 rounded-2xl p-6 shadow-xl space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-gray-800">
-          <h3 className="text-xs font-bold text-gray-300 uppercase tracking-wider flex items-center space-x-2">
+          <h3 className="text-xs font-bold text-gray-300 flex items-center space-x-2">
             <Sliders className="w-4 h-4 text-blue-400" />
             <span>Generate Synthetic Customer Traffic</span>
           </h3>
@@ -126,7 +126,7 @@ export const OnlineSimulation: React.FC = () => {
             <button
               onClick={handleRunSimulation}
               disabled={isSimulating}
-              className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold text-xs py-2.5 rounded-lg transition flex items-center justify-center space-x-2 shadow-lg shadow-blue-600/30"
+              className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-gray-100 font-semibold text-xs py-2.5 rounded-lg transition-colors flex items-center justify-center space-x-2 shadow-lg shadow-blue-600/30"
             >
               {isSimulating ? (
                 <>
@@ -167,7 +167,7 @@ export const OnlineSimulation: React.FC = () => {
 
         <div className="overflow-x-auto max-h-[500px] overflow-y-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-gray-950 text-gray-400 sticky top-0 uppercase tracking-wider text-[10px]">
+            <thead className="bg-gray-950 text-gray-400 sticky top-0 text-[11px]">
               <tr>
                 <th className="py-2.5 px-3">Trace ID</th>
                 <th className="py-2.5 px-3">Customer Persona</th>
@@ -188,7 +188,7 @@ export const OnlineSimulation: React.FC = () => {
                 traces.map((tr) => (
                   <tr
                     key={tr.id}
-                    className={`transition ${
+                    className={`transition-colors ${
                       tr.has_alert ? "bg-rose-950/20 hover:bg-rose-950/30" : "hover:bg-gray-800/40"
                     }`}
                   >
@@ -199,13 +199,13 @@ export const OnlineSimulation: React.FC = () => {
                     </td>
                     <td className="py-2 px-3">
                       {tr.flags.length === 0 ? (
-                        <span className="text-emerald-400 text-[10px] font-bold">CLEAN</span>
+                        <span className="text-emerald-400 text-[11px] font-bold">CLEAN</span>
                       ) : (
                         <div className="flex items-center space-x-1 flex-wrap">
                           {tr.flags.map((fl) => (
                             <span
                               key={fl}
-                              className="bg-rose-950 text-rose-300 border border-rose-800 text-[10px] font-bold px-1.5 py-0.5 rounded"
+                              className="bg-rose-950 text-rose-300 border border-rose-800 text-[11px] font-bold px-1.5 py-0.5 rounded"
                             >
                               {fl.replace("_", " ")}
                             </span>
@@ -215,7 +215,7 @@ export const OnlineSimulation: React.FC = () => {
                     </td>
                     <td className="py-2 px-3">
                       <span
-                        className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded ${
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded ${
                           tr.reviewer_status === "FLAGGED"
                             ? "bg-rose-950 text-rose-400 border border-rose-800"
                             : "bg-emerald-950 text-emerald-400 border border-emerald-800"
